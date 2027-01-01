@@ -7,52 +7,71 @@ using System.Windows.Forms;
 
 namespace CadPlugins.LandscapeCad
 {
-    internal sealed class SettingsForm : Form
+    internal sealed class SettingsForm : SettingsWindow
     {
-        private readonly TableLayoutPanel content = new TableLayoutPanel { Dock = DockStyle.Fill, AutoScroll = true,
-            ColumnCount = 4, Padding = new Padding(12) };
-        private int row;
-        private int pairHeight=34;
-
-        internal SettingsForm(string title, Size size)
+        private SettingsForm():base("绘图设置",2)
         {
-            Text = title;
-            ClientSize = size;
-            MinimumSize = size;
-            StartPosition = FormStartPosition.CenterParent;
-            Font = new Font("Microsoft YaHei UI", 9f);
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 45, Padding = new Padding(8,5,8,4),
-                FlowDirection = FlowDirection.RightToLeft };
-            var cancel = new Button { Text = "取消", AutoSize = true, DialogResult = DialogResult.Cancel };
-            var save = new Button { Text = "确定", AutoSize = true };
-            footer.Controls.Add(cancel);
-            footer.Controls.Add(save);
-            Controls.Add(content);
-            Controls.Add(footer);
-            AcceptButton = save;
-            CancelButton = cancel;
+            ClientSize=new Size(886,576);
+            MinimumSize=new Size(822,602);
         }
 
-        internal void Pair(string first, Control left, string second, Control right)
+        protected override void PageChanged()
         {
-            content.RowStyles.Add(new RowStyle(SizeType.Absolute, pairHeight));
-            content.Controls.Add(Caption(first), 0, row);
-            content.Controls.Add(left, 1, row);
-            content.Controls.Add(Caption(second), 2, row);
-            content.Controls.Add(right, 3, row++);
-            left.Dock = right.Dock = DockStyle.Fill;
+            hint.Text=active==1?"图号字高以圈内编号为基准，长度保留 1 位小数。":"字高以纸面毫米为单位，样式修复会单独应用到当前图纸。";
         }
 
-        internal void Wide(Control control, int height)
+        private sealed class DrawingPreview : Panel
         {
-            content.RowStyles.Add(new RowStyle(height == 0 ? SizeType.Percent : SizeType.Absolute, height == 0 ? 100 : height));
-            content.Controls.Add(control, 0, row++);
-            content.SetColumnSpan(control, 4);
-            control.Dock = DockStyle.Fill;
+            internal DrawingPreview(){DoubleBuffered=true;ResizeRedraw=true;}
+        }
+
+        private Control Section(string text,string info="")
+        {
+            var bar=LayoutFor(new[]{0,-1},0);
+            var label=Heading(text);label.ForeColor=Teal;
+            bar.Controls.Add(label);
+            if(info.Length!=0)bar.Controls.Add(Caption(info,Muted));
+            return bar;
+        }
+
+        private static TableLayoutPanel Fields(string first,Control left,string second,Control right)
+        {
+            var row=LayoutFor(new[]{116,0,26,116,0},0);
+            row.ColumnStyles[1].Width=row.ColumnStyles[4].Width=50;
+            void Place(int col,string caption,Control value)
+            {
+                row.Controls.Add(Caption(caption,Ink),col,0);
+                value.Anchor=AnchorStyles.Left|AnchorStyles.Right;
+                value.Margin=new Padding(3,0,3,0);
+                value.AccessibleName=caption;
+                row.Controls.Add(value,col+1,0);
+            }
+            Place(0,first,left);Place(3,second,right);
+            return row;
+        }
+
+        private static Control Options(params Control[] controls)
+        {
+            var row=LayoutFor(controls.Length==2?new[]{0,26,0}:controls.Select(c=>0).ToArray(),0);
+            for(int i=0;i<controls.Length;i++)
+            {
+                var control=controls[i];
+                control.Anchor=AnchorStyles.Left;
+                row.Controls.Add(control,controls.Length==2?i*2:i,0);
+            }
+            return row;
+        }
+
+        private static Control Swatch(Button chip)
+        {
+            var pair=LayoutFor(new[]{-1,0},0);
+            pair.Controls.Add(chip);
+            var code=Caption(chip.AccessibleDescription,Muted);
+            code.Cursor=Cursors.Hand;
+            code.Click+=(s,e)=>chip.PerformClick();
+            chip.Click+=(s,e)=>code.Text=chip.AccessibleDescription;
+            pair.Controls.Add(code);
+            return pair;
         }
 
         internal void OnSave(Action save)
@@ -64,9 +83,6 @@ namespace CadPlugins.LandscapeCad
                 { MessageBox.Show(this, error.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Information); }
             };
         }
-
-        private static Label Caption(string text) => new Label { Text = text, AutoSize = true, Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft, Margin = new Padding(3,0,8,5) };
 
         internal static NumericUpDown Number(double value, int places, decimal min, decimal max) =>
             new NumericUpDown { Minimum = min, Maximum = max, DecimalPlaces = places,
@@ -89,11 +105,16 @@ namespace CadPlugins.LandscapeCad
             void Update()
             {
                 var color=IndexColor(index);
+                button.AccessibleDescription="ACI "+index;
                 button.BackColor=button.FlatAppearance.MouseOverBackColor=button.FlatAppearance.MouseDownBackColor=color;
                 button.AccessibleName="选择颜色，当前 ACI "+index;
                 tip.SetToolTip(button,"ACI "+index+"  ·  点击更改颜色");
             }
             Update();
+            // ACI 7 switches between black and white with the drawing background.
+            button.Paint+=(s,e)=>{
+                if(index==7)e.Graphics.FillPolygon(Brushes.Black,new[]{new Point(0,0),new Point(0,button.Height),new Point(button.Width,button.Height)});
+            };
             button.Disposed+=(s,e)=>tip.Dispose();
             button.Click += (s,e) =>
             {
@@ -103,6 +124,7 @@ namespace CadPlugins.LandscapeCad
                 if (dialog.ShowDialog() != DialogResult.OK) return;
                 index = dialog.Color.ColorIndex;
                 Update();
+                button.Invalidate();
                 change(index);
             };
             return button;
@@ -140,7 +162,7 @@ namespace CadPlugins.LandscapeCad
         }
 
         private ComboBox labelStyles, tableStyles, indexStyles;
-        private Label styleSummary;
+        private readonly Label labelSummary=new Label(),tableSummary=new Label(),indexSummary=new Label();
         private string automaticStyle;
         private Dictionary<string, string> styleFonts;
 
@@ -174,16 +196,14 @@ namespace CadPlugins.LandscapeCad
             string Describe(string name) => styleFonts.TryGetValue(name, out var font) && !string.IsNullOrWhiteSpace(font)
                 ? name + " (" + font + ")" : name;
             var label = labelStyles.SelectedIndex == 0 ? automaticStyle : labelStyles.Text;
-            styleSummary.Text = tableStyles.SelectedIndex == 0
-                ? "标注与表格   " + Describe(label)
-                : "标注   " + Describe(label) + "      表格   " + Describe(tableStyles.Text);
+            labelSummary.Text=Describe(label);
+            tableSummary.Text=Describe(tableStyles.SelectedIndex==0?label:tableStyles.Text);
+            indexSummary.Text=Describe(indexStyles.SelectedIndex<=0?TangentTextStyles.Label:indexStyles.Text);
         }
 
         internal static SettingsForm Drawing(ProjectSettings settings, int precision, Action<double,int> save)
         {
-            var form = new SettingsForm("绘图设置", new Size(648, 728)) { pairHeight=32 };
-            form.MinimumSize=new Size(648,510);
-            form.Height=Math.Min(form.Height, Screen.FromPoint(Cursor.Position).WorkingArea.Height-12);
+            var form = new SettingsForm();
             var scale = Number(settings.ActiveScale, 2, 0.01m, 10000000m);
             var units = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown };
             units.Items.AddRange(new object[] { "MM", "CM", "M", "IN", "FT" });
@@ -221,7 +241,7 @@ namespace CadPlugins.LandscapeCad
             var opacity = Number(settings.ReminderOpacity, 0, 0, 100);
             var pathColor = settings.LabelPathColor;
             var markerColor = settings.ReminderColor;
-            var preview = new Panel { BackColor = Color.FromArgb(30,40,52), Margin = new Padding(3,7,3,1) };
+            var preview = new DrawingPreview { BackColor = Color.FromArgb(30,40,52), Margin = new Padding(3,7,3,1) };
             var chooseColor = ColorButton("LabelPathColor", pathColor, n => { pathColor = n; preview.Invalidate(); });
             var marker = ColorButton("ReminderColor", markerColor, n => { markerColor = n; preview.Invalidate(); });
             var edgeColor=settings.PavingEdgeColor;
@@ -232,138 +252,104 @@ namespace CadPlugins.LandscapeCad
             dashScale.Increment=.1m;
             dashScale.ValueChanged+=(s,e)=>preview.Invalidate();
             dash.SelectedIndexChanged+=(s,e)=>preview.Invalidate();
-            var accent = Color.FromArgb(15, 107, 103);
-            form.BackColor = Color.FromArgb(245,245,245);
-            form.ForeColor = Color.FromArgb(38, 53, 66);
-            form.MaximizeBox = false;
-            form.MinimizeBox = false;
-            form.ShowInTaskbar = false;
-            form.FormBorderStyle = FormBorderStyle.FixedDialog;
-            // Keep the two columns symmetrical. The gutter belongs to the second
-            // caption so section headers and the preview span the entire width.
-            const int gutter = 42, captionWidth = 112;
-            form.content.Padding = new Padding(22, 6, 22, 4);
-            form.content.ColumnStyles[0] = new ColumnStyle(SizeType.Absolute, captionWidth);
-            form.content.ColumnStyles[2] = new ColumnStyle(SizeType.Absolute, captionWidth + gutter);
-            var saveButton = (Button)form.AcceptButton;
-            var footer = (FlowLayoutPanel)saveButton.Parent;
-            footer.Height = 52;
-            footer.Padding = new Padding(3,6,19,6);
-            foreach (Button button in footer.Controls)
+            var paper=LayoutFor(new[]{0},48,41,41,54,41,41,41,64,0);
+            scale.Name="PlotScale";units.Name="DrawingUnits";
+            labelHeight.Name="LabelHeight";tableHeight.Name="TableHeight";
+            paper.Controls.Add(form.Section("出图比例与字高",settings.TangentScale.HasValue?"比例来源   天正当前图纸":"比例来源   本图独立设置"));
+            paper.Controls.Add(Fields("出图比例   1 ∶",scale,"绘图单位",units));
+            paper.Controls.Add(Fields("标注字高 (mm)",labelHeight,"表格字高 (mm)",tableHeight));
+            paper.Controls.Add(form.Section("文字样式","当前样式与字体"));
+            void StyleRow(string name,ComboBox choice,Label summary)
             {
-                button.AutoSize = false;
-                button.Size = new Size(88,30);
-                button.FlatStyle = FlatStyle.Flat;
-                button.FlatAppearance.BorderColor = button == saveButton ? accent : Color.FromArgb(196,206,212);
-                button.BackColor = button == saveButton ? accent : Color.White;
-                button.ForeColor = button == saveButton ? Color.White : form.ForeColor;
+                var row=LayoutFor(new[]{116,0,26,0,116},0);
+                row.Controls.Add(Caption(name,Ink));
+                choice.Anchor=AnchorStyles.Left|AnchorStyles.Right;
+                choice.AccessibleName=name;
+                row.Controls.Add(choice);
+                summary.ForeColor=Muted;summary.UseMnemonic=false;
+                summary.Dock=DockStyle.Fill;summary.TextAlign=ContentAlignment.MiddleLeft;
+                summary.AutoEllipsis=true;summary.Margin=new Padding(3,0,3,0);
+                row.Controls.Add(summary,3,0);row.SetColumnSpan(summary,2);
+                choice.SelectedIndexChanged+=(s,e)=>form.UpdateStyleSummary();
+                paper.Controls.Add(row);
             }
-            var muted = Color.FromArgb(91,106,118);
-            void Section(string title, string info = "")
+            StyleRow("标注文字",style,form.labelSummary);
+            StyleRow("表格文字",tableStyle,form.tableSummary);
+            StyleRow("索引文字",form.indexStyles,form.indexSummary);
+            var actions=LayoutFor(new[]{116,-1,-1,0},0);
+            var manage=ActionButton("管理文字样式…",124);
+            manage.Name="ManageTextStyles";manage.DialogResult=DialogResult.Retry;
+            var repair=ActionButton("文字样式修复…",124);
+            repair.Name="RepairTextStyles";repair.DialogResult=DialogResult.Yes;
+            actions.Controls.Add(manage,1,0);actions.Controls.Add(repair,2,0);
+            paper.Controls.Add(actions);
+            form.AddPage(0,"Paper","图纸与文字",paper);
+
+            // Use the same column tracks for every label, editor and colour sample.
+            var labels=LayoutFor(new[]{116,0,28,116,0},34,30,30,30,30,30,30,36,30,30,30,0);
+            void Place(Control control,int column,int row,int span=1)
             {
-                var heading = new Panel { Margin = new Padding(0,5,0,3) };
-                var label = new Label { Text=title, AutoSize=true, ForeColor=accent, Dock=DockStyle.Left,
-                    Padding=new Padding(0,4,9,0), Font=new Font(form.Font, FontStyle.Bold) };
-                var note = new Label { Text=info, AutoSize=true, ForeColor=muted, Dock=DockStyle.Right,
-                    Padding=new Padding(8,4,0,0), Visible=info.Length>0 };
-                heading.Controls.Add(label);
-                heading.Controls.Add(note);
-                heading.Paint += (s,e) =>
-                {
-                    int mid=heading.Height/2;
-                    using(var pen=new Pen(Color.FromArgb(207,216,220)))
-                        e.Graphics.DrawLine(pen,label.Right,mid,note.Visible ? note.Left : heading.Width,mid);
-                };
-                form.Wide(heading,32);
+                labels.Controls.Add(control,column,row);
+                if(span>1)labels.SetColumnSpan(control,span);
             }
-            void Fields(string first, Control left, string second, Control right)
+            void Field(int col,int row,string name,Control editor)
             {
-                form.Pair(first,left,second,right);
-                var rightCaption=form.content.GetControlFromPosition(2,form.row-1);
-                rightCaption.Margin=new Padding(gutter+3,0,6,0);
-                form.content.GetControlFromPosition(0,form.row-1).Margin=new Padding(3,0,6,0);
-                foreach(Control field in new[]{left,right})
+                var caption=Caption(name,Ink);
+                Place(caption,col,row);
+                if(editor is Button chip)
                 {
-                    field.Dock=DockStyle.None;
-                    field.Anchor=AnchorStyles.Left|AnchorStyles.Right;
-                    field.Margin=new Padding(3,0,3,0);
-                    field.AccessibleName=field==left ? first : second;
+                    caption.Cursor=Cursors.Hand;
+                    caption.Click+=(s,e)=>chip.PerformClick();
+                    editor=Swatch(chip);
                 }
+                else editor.AccessibleName=name;
+                if(editor.Dock!=DockStyle.Fill)editor.Anchor=AnchorStyles.Left|AnchorStyles.Right;
+                editor.Margin=new Padding(3,0,3,0);
+                Place(editor,col+1,row);
             }
-            Section("图纸设置", settings.TangentScale.HasValue ? "比例来源   天正当前图纸" : "比例来源   本图独立设置");
-            Fields("出图比例   1 ∶", scale, "绘图单位", units);
-
-            Section("文字样式");
-            Fields("标注字高 (mm)", labelHeight, "表格字高 (mm)", tableHeight);
-            Fields("标注文字样式", style, "表格文字样式", tableStyle);
-            var details = new Panel { Margin = new Padding(3,3,3,2) };
-            form.styleSummary = new Label { Dock = DockStyle.Fill, AutoEllipsis = true,
-                TextAlign = ContentAlignment.MiddleLeft, ForeColor = muted };
-            var manage = new Button { Name = "ManageTextStyles", Text = "管理文字样式…", ForeColor = accent,
-                BackColor = Color.White, FlatStyle = FlatStyle.Flat, Dock = DockStyle.Right, Width = 124,
-                DialogResult = DialogResult.Retry };
-            manage.FlatAppearance.BorderColor = Color.FromArgb(185,206,207);
-            details.Controls.Add(form.styleSummary);
-            details.Controls.Add(manage);
-            form.Wide(details, 32);
-            style.SelectedIndexChanged += (s,e) => form.UpdateStyleSummary();
-            tableStyle.SelectedIndexChanged += (s,e) => form.UpdateStyleSummary();
-
-            Section("索引符号", "图号字高按圈内上方编号字高计算");
-            Fields("索引文字样式",form.indexStyles,"比例字高 (mm)",scaleHeight);
-            Fields("图号字高比例 (%)",sheetRatio,"图号范围",overflow);
-
-            Section("标注与精度", "长度保留 1 位小数");
             var digits=Number(precision,0,0,6);
-            digits.Name="Precision";
-            var sample=new Label{AutoSize=true,ForeColor=accent,TextAlign=ContentAlignment.MiddleLeft};
-            void Example() => sample.Text=12.3456789.ToString("F"+(int)digits.Value)+" m²";
-            Example();
-            digits.ValueChanged+=(s,e)=>Example();
-            Fields("标注箭头", arrows, "通用面积示例", sample);
-            Fields("通用面积小数位", digits, "地被面积小数位", groundDigits);
-            var flags = new FlowLayoutPanel { Margin = new Padding(3,3,3,1) };
-            foreach (var check in new[] { align, showTrees, byLayer, angle, showGround, mask })
-            {
-                check.AutoSize = false;
-                check.Height = 24;
-                check.Margin = Padding.Empty;
-                flags.Controls.Add(check);
-            }
-            flags.SizeChanged += (s,e) =>
-            {
-                foreach (Control check in flags.Controls) check.Width = flags.ClientSize.Width/3;
-            };
-            form.Wide(flags,56);
+            digits.Name="Precision";groundDigits.Name="GroundPrecision";
+            width.Name="ReminderWidth";opacity.Name="ReminderOpacity";arrows.Name="LabelArrow";
+            var sample=Caption("",Muted);
+            void Example()=>sample.Text="面积示例   "+12.3456789.ToString("F"+(int)digits.Value)+" m²";
+            Example();digits.ValueChanged+=(s,e)=>Example();
+            Place(form.Section("标注与精度"),0,0,2);
+            Field(0,1,"标注箭头",arrows);
+            Field(0,2,"通用面积小数位",digits);
+            Field(0,3,"地被面积小数位",groundDigits);
+            Place(Options(showTrees,showGround),0,4,2);
+            Place(Options(align,angle),0,5,2);
+            Place(Options(byLayer,mask),0,6,2);
+            Place(form.Section("索引符号"),0,7,2);
+            Field(0,8,"图号字高比例 (%)",sheetRatio);
+            Field(0,9,"比例字高 (mm)",scaleHeight);
+            overflow.Text="允许图纸编号超出索引圈";
+            Place(Options(overflow),0,10,2);
 
-            Section("线条与颜色");
-            var chips=new TableLayoutPanel { ColumnCount=3, RowCount=1, Margin=new Padding(3,0,3,2) };
-            chips.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-            void Swatch(int column, string caption, Button chip)
-            {
-                chips.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/3));
-                var pair=new FlowLayoutPanel { Anchor=AnchorStyles.Left, Margin=Padding.Empty, WrapContents=false,
-                    AutoSize=true, AutoSizeMode=AutoSizeMode.GrowAndShrink };
-                var label=new Label { Text=caption, AutoSize=true, Anchor=AnchorStyles.Left,
-                    Cursor=Cursors.Hand, Margin=new Padding(0,0,6,0) };
-                label.Click+=(s,e)=>chip.PerformClick();
-                chip.Margin=Padding.Empty;
-                pair.Controls.Add(label);
-                pair.Controls.Add(chip);
-                chips.Controls.Add(pair,column,0);
-            }
-            Swatch(0,"苗木连线颜色",chooseColor);
-            Swatch(1,"提醒框颜色",marker);
-            Swatch(2,"铺装边界颜色",edge);
-            form.Wide(chips,34);
-            Fields("提醒框粗细 (px)",width,"铺装边界线型",dash);
-            Fields("不透明度 (%)",opacity,"线型比例",dashScale);
-            form.Wide(preview,92);
+            Place(form.Section("苗木连线"),3,0,2);
+            Field(3,1,"连线颜色",chooseColor);
+            var reminder=form.Section("提醒框");
+            reminder.Margin=new Padding(0,8,0,0);
+            Place(reminder,3,2,2);
+            Field(3,3,"提醒框颜色",marker);
+            Field(3,4,"描边粗细 (px)",width);
+            Field(3,5,"不透明度 (%)",opacity);
+            Place(form.Section("铺装边界"),3,7,2);
+            Field(3,8,"边界颜色",edge);
+            Field(3,9,"边界线型",dash);
+            Field(3,10,"线型比例",dashScale);
+            preview.Dock=DockStyle.Fill;
+            preview.Name="DrawingPreview";preview.Margin=new Padding(3,8,3,0);
+            Place(preview,0,11,5);
+            form.AddPage(1,"Labels","标注与线型",labels,sample);
+            form.Ready();
             preview.Paint += (s,e) =>
             {
                 var g = e.Graphics;
                 g.SmoothingMode = global::System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                g.ScaleTransform(preview.Width / 552f, preview.Height / 96f);
+                float zoom=Math.Min(preview.Width / 650f,preview.Height / 96f);
+                g.TranslateTransform((preview.Width-650*zoom)/2,(preview.Height-96*zoom)/2);
+                g.ScaleTransform(zoom,zoom);
                 using (var grid = new Pen(Color.FromArgb(39,51,64)))
                 using (var line = new Pen(Color.FromArgb(240,70,68),1.45f))
                 using (var path = new Pen(IndexColor(pathColor),1.5f))
@@ -371,16 +357,41 @@ namespace CadPlugins.LandscapeCad
                 using (var ink = new SolidBrush(byLayer.Checked ? Color.LightSteelBlue : Color.White))
                 using (var label = new Font("Microsoft YaHei UI",14,FontStyle.Regular,GraphicsUnit.Pixel))
                 {
-                    for(int x=0;x<552;x+=20) g.DrawLine(grid,x,0,x,96);
-                    for(int y=0;y<96;y+=20) g.DrawLine(grid,0,y,552,y);
-                    g.DrawEllipse(ring,457,20,56,56);
+                    var bounds=g.VisibleClipBounds;
+                    for(int x=20*(int)(bounds.Left/20);x<bounds.Right;x+=20) g.DrawLine(grid,x,bounds.Top,x,bounds.Bottom);
+                    for(int y=20*(int)(bounds.Top/20);y<bounds.Bottom;y+=20) g.DrawLine(grid,bounds.Left,y,bounds.Right,y);
+                    g.DrawEllipse(ring,444,20,56,56);
+                    // Match the detail symbol's paper proportions. Limit extreme heights to this sample.
+                    using(var outline=new Pen(Color.LimeGreen,2))
+                    using(var center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
+                    {
+                        g.DrawEllipse(outline,539,13,68,68);
+                        g.DrawLine(outline,539,47,607,47);
+                        void IndexText(string text,float x,float y,float size,float maxWidth)
+                        {
+                            using(var font=new Font(label.FontFamily,Math.Max(1,size),GraphicsUnit.Pixel))
+                            {
+                                var state=g.Save();
+                                g.TranslateTransform(x,y);
+                                float fit=Math.Min(1,maxWidth/g.MeasureString(text,font).Width);
+                                g.ScaleTransform(fit,fit);
+                                g.DrawString(text,font,ink,0,0,center);
+                                g.Restore(state);
+                            }
+                        }
+                        IndexText("1",573,30,22,48);
+                        IndexText("LP-2.1",573,61,22*(float)sheetRatio.Value/100,overflow.Checked?102:54);
+                        IndexText("1:50",621,81,(float)scaleHeight.Value*4,50);
+                    }
                     DrawDash(g,IndexColor(edgeColor),dash.SelectedIndex,(double)dashScale.Value,112,77,409);
                     g.DrawLines(path,new[]{new Point(21,59), new Point(46,40), new Point(72,65)});
                     foreach(var p in new[]{new Point(21,59),new Point(46,40),new Point(72,65)})
                         g.DrawEllipse(path,p.X-7,p.Y-7,14,14);
                     void DrawLabel(int x, int right, string text)
                     {
-                        g.DrawLines(line,new[]{new Point(x,65),new Point(x+31,37),new Point(right,37)});
+                        int y=align.Checked || x==72 ? 37 : 46;
+                        int elbow=x+(angle.Checked?65-y:38);
+                        g.DrawLines(line,new[]{new Point(x,65),new Point(elbow,y),new Point(right,y)});
                         switch (LabelArrows.Choices[arrows.SelectedIndex].Style)
                         {
                             case LabelArrow.Dot: g.FillEllipse(Brushes.IndianRed,x-3,62,6,6); break;
@@ -388,14 +399,17 @@ namespace CadPlugins.LandscapeCad
                             case LabelArrow.Cross: g.DrawLine(line,x-5,65,x+5,65);g.DrawLine(line,x,60,x,70);break;
                             case LabelArrow.Tick: g.DrawLine(line,x-4,60,x+4,70);break;
                         }
-                        g.DrawString(text,label,ink,right-g.MeasureString(text,label).Width,14);
+                        var box=g.MeasureString(text,label);
+                        if(mask.Checked)using(var background=new SolidBrush(preview.BackColor))
+                            g.FillRectangle(background,right-box.Width,y-23,box.Width,box.Height);
+                        g.DrawString(text,label,ink,right-box.Width,y-23);
                     }
                     DrawLabel(72,190,"香樟 1"+(showTrees.Checked ? " 株" : ""));
                     DrawLabel(231,410,"吉祥草 "+3.4.ToString("F"+(int)groundDigits.Value)+(showGround.Checked ? " m²" : ""));
                 }
             };
-            foreach (var check in new[]{ byLayer, showTrees, showGround }) check.CheckedChanged += (s,e)=>preview.Invalidate();
-            foreach (var n in new[]{ groundDigits, opacity, width }) n.ValueChanged += (s,e)=>preview.Invalidate();
+            foreach (var check in new[]{ align, angle, byLayer, showTrees, showGround, mask, overflow }) check.CheckedChanged += (s,e)=>preview.Invalidate();
+            foreach (var n in new[]{ groundDigits, opacity, width, sheetRatio, scaleHeight }) n.ValueChanged += (s,e)=>preview.Invalidate();
             arrows.SelectedIndexChanged += (s,e)=>preview.Invalidate();
             form.OnSave(() =>
             {

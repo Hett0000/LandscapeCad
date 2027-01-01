@@ -159,6 +159,7 @@ namespace CadPlugins.LandscapeCad
 
         private void Closing(object sender, DocumentCollectionEventArgs args)
         {
+            inspectedStyles.Remove(args.Document);
             args.Document.UnknownCommand -= Unknown;
             LabelGripEdit.Forget(args.Document);
             PavingGrips.Forget(args.Document.Database);
@@ -186,9 +187,30 @@ namespace CadPlugins.LandscapeCad
             pendingCommand = command;
         }
 
+        private readonly HashSet<Document> inspectedStyles=new HashSet<Document>();
+        private void CheckStylesOnOpen()
+        {
+            var active=CadApp.DocumentManager.MdiActiveDocument;
+            if(active==null || inspectedStyles.Contains(active) || !active.Editor.IsQuiescent ||
+                !string.IsNullOrEmpty(active.CommandInProgress))return;
+            try
+            {
+                var db=active.Database;
+                using(var tx=db.TransactionManager.StartOpenCloseTransaction())
+                {
+                    var changes=TangentTextStyles.Names.Select(n=>TangentTextStyles.Inspect(db,tx,n))
+                        .Where(s=>!s.Missing && (s.NeedsChange || s.Blocked)).Select(s=>s.Name).ToArray();
+                    if(changes.Length>0)active.Editor.WriteMessage("\n景观插件：{0} 与内置样式不同，已保留图中设置。可用「文字样式修复」检查。\n",string.Join("、",changes));
+                }
+                inspectedStyles.Add(active);
+            }
+            catch(System.Exception e){System.Diagnostics.Trace.WriteLine(e.Message);inspectedStyles.Add(active);}
+        }
+
         private void Idle(object sender, EventArgs args)
         {
             labelScale.Poll();
+            CheckStylesOnOpen();
             var doc = pendingDocument;
             if (doc == null) return;
             if (doc != CadApp.DocumentManager.MdiActiveDocument) { Clear(); return; }

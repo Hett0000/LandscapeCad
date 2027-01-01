@@ -59,8 +59,9 @@ namespace CadPlugins.LandscapeCad
                     var fonts = table.Cast<ObjectId>().Select(id => (TextStyleTableRecord)tx.GetObject(id, OpenMode.ForRead))
                         .Where(style => !style.IsDependent && !style.IsShapeFile)
                         .ToDictionary(style => style.Name, style => System.IO.Path.GetFileName(style.FileName), StringComparer.OrdinalIgnoreCase);
-                    var automatic = (TextStyleTableRecord)tx.GetObject(ResolveTextStyle(db, tx, settings, null), OpenMode.ForRead);
-                    form.LoadTextStyles(settings, automatic.Name, fonts);
+                    foreach(var name in TangentTextStyles.Names)
+                        if(!fonts.ContainsKey(name))fonts.Add(name,TangentTextStyles.Font(name)+" · 按需加载");
+                    form.LoadTextStyles(settings, TangentTextStyles.Dimension, fonts);
                 }
             }
             var ratio = settings.ActiveScale;
@@ -83,6 +84,11 @@ namespace CadPlugins.LandscapeCad
                     form.DialogResult = System.Windows.Forms.DialogResult.None;
                     var result = CadApp.ShowModalDialog(form);
                     if (result == System.Windows.Forms.DialogResult.OK) break;
+                    if (result == System.Windows.Forms.DialogResult.Yes)
+                    {
+                        RepairStyles(db,ed);
+                        continue;
+                    }
                     if (result != System.Windows.Forms.DialogResult.Retry) return;
                     // STYLE otherwise runs its command-line variant when called from a command.
                     try
@@ -117,7 +123,11 @@ namespace CadPlugins.LandscapeCad
                 next.Save();
             }))
             {
-                CadApp.ShowModalDialog(form);
+                if(CadApp.ShowModalDialog(form)==System.Windows.Forms.DialogResult.OK)
+                {
+                    var input=form.ImeChanges;
+                    if(input.Length>0)doc.SendStringToExecute(input,true,false,false);
+                }
             }
         }, false);
     }

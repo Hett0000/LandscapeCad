@@ -9,8 +9,8 @@ namespace CadPlugins.LandscapeCad
     // separately from STYLE.XScale. Keep the user's style and the raw strings intact.
     internal static class TangentLeaderText
     {
-        internal const string Dimension = "_TCH_DIM";
-        internal const string Label = "_TCH_LABEL";
+        internal const string Dimension = TangentTextStyles.Dimension;
+        internal const string Label = TangentTextStyles.Label;
         static readonly Regex Runs = new Regex(
             @"(?<big>[\u2E80-\u9FFF\uF900-\uFAFF\uFF01-\uFF60]+)|[^\u2E80-\u9FFF\uF900-\uFAFF\uFF01-\uFF60]+");
 

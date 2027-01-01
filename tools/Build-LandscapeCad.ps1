@@ -15,7 +15,7 @@ $target=if($SdkBand){Get-LandscapeBand $AutoCADYear}else{Resolve-LandscapeBuildT
 $AutoCADInstallDir=$target.Directory
 $slot=$target.Slot
 $shared="$root/src/Compatibility"
-$sharedFiles=@("$shared/HostCatalog.cs","$shared/TangentKernel.cs")
+$sharedFiles=@("$shared/HostCatalog.cs","$shared/TangentKernel.cs","$shared/TangentTextStyles.cs")
 $resources=@('/resource:"'+$shared+'/Hosts.xml",LandscapeCad.Hosts.xml')
 Write-Host "AutoCAD $AutoCADYear R$($target.Release) $($target.Runtime) $AutoCADInstallDir"
 $source = Join-Path $root 'src/LandscapeCad'

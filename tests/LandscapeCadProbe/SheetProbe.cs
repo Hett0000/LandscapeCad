@@ -351,11 +351,12 @@ namespace CadPlugins.LandscapeCadProbe
                             f.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,f.Width,f.Height));
                             bmp.Save($"index{k}-{edit}.png");
                         }
-                        Check(d.IndexStyle==IndexSymbol.LabelStyle&&d.NoteStyle==IndexSymbol.DimensionStyle&&d.Height==(edit?4:3.5)&&
+                        Check(d.IndexStyle==TangentTextStyles.Label&&d.NoteStyle==TangentTextStyles.Dimension&&d.Height==(edit?4:3.5)&&
                             f.Controls.OfType<Forms.GroupBox>().Count()>=2&&f.Controls.Cast<Forms.Control>().All(c=>f.ClientRectangle.Contains(c.Bounds)),
                             $"dialog {k} "+(edit?"edit":"place"));
                     }
                 }
+                CheckTextStyles(db);
                 using(var view=new ViewTableRecord{Target=new Point3d(10,24,0),CenterPoint=new Point2d(70,20),
                     Width=100,Height=60,ViewDirection=Vector3d.ZAxis,ViewTwist=Math.PI*.5}){
                     var bounds=new LabelGripAlignment.ViewBounds(view);
@@ -401,7 +402,7 @@ namespace CadPlugins.LandscapeCadProbe
                         ring.GetPoint2dAt(0).X==-7&&parts.All(e=>e.ColorIndex==(e is MText?7:3))&&
                         !((LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead)).Has("-0LS 出图-符号"),"detail shared layer and colour");
                     var fonts=parts.OfType<MText>().Select(m=>(TextStyleTableRecord)tx.GetObject(m.TextStyleId,OpenMode.ForRead)).ToArray();
-                    Check(fonts.Length==3&&fonts.Count(f=>f.FileName=="complex.shx")==2&&fonts.Last().FileName=="gbenor.shx"&&
+                    Check(fonts.Length==3&&fonts.Count(f=>f.FileName=="complex.shx")==2&&fonts.Last().FileName=="simplex.shx"&&
                         fonts.All(f=>f.BigFontFileName=="gbcbig.shx"),"reference fonts");
                     var elevation=TestData(2);
                     var direction=new IndexSymbol.Preview(db,tx,elevation,at);
@@ -499,8 +500,8 @@ namespace CadPlugins.LandscapeCadProbe
                     space.UpgradeOpen();
                     foreach(ObjectId id in space.Cast<ObjectId>().ToList())tx.GetObject(id,OpenMode.ForWrite).Erase();
                     var table=(TextStyleTable)tx.GetObject(db.TextStyleTableId,OpenMode.ForWrite);
-                    var style=new TextStyleTableRecord{Name="_TCH_DIM",FileName="simplex.shx",BigFontFileName="gbcbig.shx"};
-                    table.Add(style);tx.AddNewlyCreatedDBObject(style,true);
+                    var style=(TextStyleTableRecord)tx.GetObject(table["_TCH_DIM"],OpenMode.ForWrite);
+                    using(var empty=new ResultBuffer(new TypedValue(1001,"_TCH")))style.XData=empty;
                     Check(TangentLeaderText.Formatter(tx,style.ObjectId)("15").Contains(@"\W0.70588235;"),"missing metadata fallback");
                     var apps=(RegAppTable)tx.GetObject(db.RegAppTableId,OpenMode.ForWrite);
                     if(!apps.Has("_TCH")){
@@ -539,7 +540,8 @@ namespace CadPlugins.LandscapeCadProbe
                     var index=IndexSymbol.Put(db,tx,data,new Point3d(30,103,0));
                     var parts=((BlockTableRecord)tx.GetObject(index.BlockTableRecord,OpenMode.ForRead)).Cast<ObjectId>()
                         .Select(id=>tx.GetObject(id,OpenMode.ForRead)).OfType<MText>().ToArray();
-                    Check(parts.Length==3&&parts.All(t=>t.TextStyleId==style.ObjectId),"index uses selected Tianzheng style");
+                    Check(parts.Length==3&&parts[0].TextStyleId==style.ObjectId&&
+                        parts.Skip(1).All(t=>t.TextStyleId==table[TangentTextStyles.Label]),"index uses separate Tianzheng note and number styles");
                     CheckRun(parts.First(),"index digit dimensions");
                     Caption("修改后　物料标注",86);
                     var m=new MaterialVariant{Name=name,Spec=digits};
@@ -551,8 +553,7 @@ namespace CadPlugins.LandscapeCadProbe
                     using(var text=leader.MText)CheckRun(text,"material digit dimensions");
                     Commands.ReplaceMaterial(leader,tx,cfg,m);
                     using(var text=leader.MText)CheckRun(text,"material replacement preserves dimensions");
-                    var alt=new TextStyleTableRecord{Name="_TCH_LABEL",FileName="complex.shx",BigFontFileName="gbcbig.shx"};
-                    table.Add(alt);tx.AddNewlyCreatedDBObject(alt,true);
+                    var alt=(TextStyleTableRecord)tx.GetObject(table["_TCH_LABEL"],OpenMode.ForWrite);
                     using(var x=new ResultBuffer(new TypedValue(1001,"_TCH"),new TypedValue(1040,.8),
                         new TypedValue(1040,.64),new TypedValue(1070,(short)7)))alt.XData=x;
                     var custom=TangentLeaderText.Formatter(tx,alt.ObjectId);
@@ -574,6 +575,7 @@ namespace CadPlugins.LandscapeCadProbe
                             bmp.Save("index-settings.png");
                         }
                         ((Forms.ComboBox)f.Controls.Find("IndexTextStyle",true).Single()).SelectedItem=style.Name;
+                        ((Forms.Button)f.Controls.Find("NavLabels",true).Single()).PerformClick();
                         ((Forms.NumericUpDown)f.Controls.Find("IndexSheetRatio",true).Single()).Value=65;
                         ((Forms.NumericUpDown)f.Controls.Find("IndexScaleHeight",true).Single()).Value=4.25m;
                         ((Forms.CheckBox)f.Controls.Find("IndexSheetOverflow",true).Single()).Checked=true;
@@ -590,8 +592,11 @@ namespace CadPlugins.LandscapeCadProbe
                     Check(TangentLeaderText.Formatter(tx,alt.ObjectId)==null,"manual width not compressed twice");
                     var t3=new TextStyleTableRecord{Name="_TCH_DIM_T3",FileName="simplex.shx",BigFontFileName="gbcbig.shx",XScale=.6/.85};
                     table.Add(t3);tx.AddNewlyCreatedDBObject(t3,true);
-                    var chosen=new IndexData{NoteStyle=IndexSymbol.DimensionStyle,IndexStyle=t3.Name};
+                    var chosen=new IndexData{NoteStyle=IndexSymbol.DimensionStyle,IndexStyle=t3.Name,
+                        Number="2",Sheet="LD-1",Upper="指定旧样式",Path=new double[]{0,0,0,10,40,10}};
                     IndexSymbol.ResolveStyles(db,tx,chosen);
+                    Check(!table.Has(chosen.NoteStyle),"no unused legacy styles");
+                    IndexSymbol.Put(db,tx,chosen,new Point3d(30,10,0));
                     Check(chosen.NoteStyle==IndexSymbol.DimensionStyle&&chosen.IndexStyle==t3.Name&&
                         TangentLeaderText.Formatter(tx,t3.ObjectId)==null&&TangentLeaderText.Formatter(tx,table[chosen.NoteStyle])==null,
                         "explicit styles and converted T3 unchanged");
@@ -602,6 +607,48 @@ namespace CadPlugins.LandscapeCadProbe
                 Check(File.Exists(row.File),"font PDF");
                 Log("Done");
             }catch(System.Exception ex){Log(ex.ToString());}
+        }
+
+        static void CheckTextStyles(Database db)
+        {
+            const string dim="_TCH_DIM",label="_TCH_LABEL";
+            using(var tx=db.TransactionManager.StartTransaction()){
+                Check(TangentTextStyles.Names.All(n=>TangentTextStyles.Inspect(db,tx,n).Missing),"style inspection and dialogs are read-only");
+                var id=TangentTextStyles.Ensure(db,tx,dim);
+                var style=(TextStyleTableRecord)tx.GetObject(id,OpenMode.ForWrite);
+                Check(TangentTextStyles.Inspect(db,tx,label).Missing && !TangentTextStyles.Inspect(db,tx,dim).NeedsChange,
+                    "create only required dimension style");
+                style.FileName="txt.shx";style.XScale=.78;
+                using(var x=new ResultBuffer(new TypedValue(1001,"_TCH"),new TypedValue(1040,.4)))style.XData=x;
+                Check(TangentTextStyles.Ensure(db,tx,dim)==id && style.XScale==.78,"preserve same-name user overrides");
+                var rows=TangentTextStyles.Names.Select(n=>TangentTextStyles.Inspect(db,tx,n)).ToArray();
+                using(var f=new TextStyleRepairForm(rows){Opacity=0}){
+                    f.Show();f.PerformLayout();
+                    using(var bmp=new System.Drawing.Bitmap(f.Width,f.Height)){
+                        f.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,f.Width,f.Height));
+                        bmp.Save("style-repair.png");
+                    }
+                    Check(f.Selected.Count()==2 && rows[0].Problem.Contains("天正参数"),"style repair differences");
+                }
+                Check(TangentTextStyles.Ensure(db,tx,dim,true)==id && !TangentTextStyles.Inspect(db,tx,dim).NeedsChange &&
+                    TangentTextStyles.Inspect(db,tx,label).Missing,"repair in place and preserve unselected style");
+                tx.Abort();
+            }
+            using(var tx=db.TransactionManager.StartTransaction())
+                Check(TangentTextStyles.Names.All(n=>TangentTextStyles.Inspect(db,tx,n).Missing),"style rollback");
+            var path=Path.GetFullPath("styles-test.dwg");
+            using(var tmp=new Database(true,true)){
+                using(var tx=tmp.TransactionManager.StartOpenCloseTransaction()){
+                    foreach(var name in TangentTextStyles.Names)TangentTextStyles.Ensure(tmp,tx,name);
+                    tx.Commit();
+                }
+                tmp.SaveAs(path,DwgVersion.Current);
+            }
+            using(var tmp=new Database(false,true)){
+                tmp.ReadDwgFile(path,FileOpenMode.OpenForReadAndAllShare,true,"");
+                using(var tx=tmp.TransactionManager.StartTransaction())
+                    Check(TangentTextStyles.Names.All(n=>!TangentTextStyles.Inspect(tmp,tx,n).NeedsChange),"TCH styles survive DWG reopen");
+            }
         }
 
         static void CheckDates()

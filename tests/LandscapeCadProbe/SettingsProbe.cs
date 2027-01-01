@@ -55,17 +55,18 @@ namespace CadPlugins.LandscapeCadProbe
                     Require(Near(Drawing.ReadSettings(db, tx).Scale, 160), "Readback must also save the local scale setting");
                 Inspect(ed, "LANDCAD_DRAWSET", "绘图设置", form =>
                 {
-                    var content = form.Controls.OfType<TableLayoutPanel>().Single();
-                    var nums = content.Controls.OfType<NumericUpDown>().ToArray();
-                    Require(nums[0].Value == 175, "Drawing settings must pick up the changed Tangent scale, actual " + nums[0].Value);
-                    nums[2].Value = 3.5m;
+                    var scale=(NumericUpDown)form.Controls.Find("PlotScale",true).Single();
+                    Require(scale.Value == 175, "Drawing settings must pick up the changed Tangent scale, actual " + scale.Value);
+                    ((NumericUpDown)form.Controls.Find("TableHeight",true).Single()).Value=3.5m;
                     ((NumericUpDown)form.Controls.Find("Precision",true).Single()).Value = 1;
-                    var style = content.Controls.OfType<ComboBox>().Single(box => box.Name == "LabelTextStyle" && box.Items.Contains("_TCH_DIM"));
+                    var style = (ComboBox)form.Controls.Find("LabelTextStyle",true).Single();
+                    Require(style.Items.Contains("_TCH_DIM"),"Available text style");
                     Require(style.Text == "自动", "Automatic Tangent style must be the default");
-                    content.Controls.OfType<ComboBox>().First().Text = "MM";
+                    ((ComboBox)form.Controls.Find("DrawingUnits",true).Single()).Text = "MM";
                 });
                 Inspect(ed, "LANDCAD_SYSTEM", "系统设置", form =>
                 {
+                    ((Button)form.Controls.Find("NavShortcuts",true).Single()).PerformClick();
                     var grid = (DataGridView)form.Controls.Find("Commands",true).Single();
                     grid.Rows.Cast<DataGridViewRow>().Single(r => r.Cells[0].Value.ToString() == "打开景观施工图")
                         .Cells[1].Value = "LCSETTINGS9";

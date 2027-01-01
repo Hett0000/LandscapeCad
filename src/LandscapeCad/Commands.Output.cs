@@ -281,8 +281,7 @@ namespace CadPlugins.LandscapeCad
                 var style = (TextStyleTableRecord)tx.GetObject(table[name], OpenMode.ForRead);
                 if (!style.IsDependent && !style.IsShapeFile) return style.ObjectId;
             }
-            if (settings.TangentScale.HasValue && table.Has(TangentLeaderText.Dimension)) return table[TangentLeaderText.Dimension];
-            return db.Textstyle;
+            return TangentTextStyles.Ensure(db,tx,TangentTextStyles.Canonical(name)??TangentTextStyles.Dimension);
         }
 
         private static ObjectId OutputTextStyle(Database db, Transaction tx, ProjectSettings settings) =>

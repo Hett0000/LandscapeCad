@@ -1437,7 +1437,7 @@ namespace CadPlugins.LandscapeCadProbe
                 "地被设置 地被名称标注 封闭面积标注 提取选择区域 地被面积标注 批量面积标注 地被刷 | 地被标注检查 清除临时边界 | 标注长度 | 面积统计表 面积表Excel 更新面积表 查找标注",
                 "插入图库块",
                 "物料标注 物料表 | 超级填充 超级放样 波打线 线图案 | 填充加洞 填充补洞 超级修剪",
-                "方格网 适图网格 网格标注 更新标注 | 实时坡度 标注设置 同步比例 检查关联 解除关联 | 图层控制 | 快速建块 块唯一化 | 导入SVG | 输入状态 自动切换",
+                "方格网 适图网格 网格标注 更新标注 | 实时坡度 标注设置 同步比例 检查关联 解除关联 | 图层控制 | 快速建块 块唯一化 | 导入SVG",
                 "工程管理 图纸目录 批量打印"
             };
             try{
@@ -1452,7 +1452,7 @@ namespace CadPlugins.LandscapeCadProbe
                     menu.ControlRemoved+=(s,e)=>changes++;
                     void Verify(int group){
                         var ordered=menu.Controls.Cast<Forms.Control>().Where(c=>c.Visible).OrderBy(c=>c.Top).ToArray();
-                        var actual=string.Join(" ",ordered.Select(c=>c is Forms.Label?"|":c.Text.Replace("关闭切换","自动切换")));
+                        var actual=string.Join(" ",ordered.Select(c=>c is Forms.Label?"|":c.Text));
                         var expected=string.Join(" ",names.Select((name,i)=>i==group?"− "+name+" "+rows[i]:"+ "+name));
                         Assert(expected==actual,"order "+group+" "+actual);
                         Assert(ordered.OfType<Forms.Button>().All(b=>b.ForeColor.ToArgb()==System.Drawing.Color.Black.ToArgb()
@@ -1492,6 +1492,89 @@ namespace CadPlugins.LandscapeCadProbe
             var db=doc.Database;
             void Log(string msg)=>File.AppendAllText("report.txt",msg+Environment.NewLine);
             try{
+                if(!ImeRuntime.Running.HasValue)doc.Editor.Command("_.NETLOAD",Path.Combine(CadHost.ToolFolder,CadHost.ImeFile));
+                var ime=ImeRuntime.Report();
+                Assert(ime!=null,"loaded IME controller");
+                using(var form=new SystemSettingsForm(new UserPreferences(),p=>{}){Opacity=0}){
+                    form.Show();
+                    ((Forms.Button)form.Controls.Find("NavIme",true).Single()).PerformClick();
+                    var toggle=(Forms.CheckBox)form.Controls.Find("AutoIme",true).Single();
+                    var log=(Forms.CheckBox)form.Controls.Find("ImeLogging",true).Single();
+                    Assert(toggle.Visible && toggle.Enabled && toggle.Checked==ime.Saved && log.Checked==ime.Logging && form.ImeChanges=="","saved IME preference");
+                    using(var bmp=new System.Drawing.Bitmap(form.Width,form.Height)){
+                        form.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,form.Width,form.Height));
+                        bmp.Save("settings-ime.png");
+                    }
+                    toggle.Checked=!ime.Saved;log.Checked=!ime.Logging;
+                    ((Forms.Button)form.Controls.Find("NavEditing",true).Single()).PerformClick();
+                    form.AcceptButton.PerformClick();
+                    Assert(form.DialogResult==Forms.DialogResult.OK && form.ImeChanges==(ime.Saved?"IMEOFF\n":"IMEON\n")+"IMEDEBUG\n","IME toggles staged");
+                }
+                Assert(ImeRuntime.Report().Saved==ime.Saved,"no side effect without dispatch");
+                Log("PASS IME settings");
+                var project=new ProjectSettings{Scale=100,PaperTextHeight=2.5,PaperTableHeight=2.5,MillimetersPerUnit=1,GroundAreaPrecision=1};
+                var styleList=new System.Collections.Generic.Dictionary<string,string>{
+                    {"_TCH_DIM","simplex.shx"},{"_TCH_LABEL","complex.shx · 按需加载"},{"Standard","txt.shx"}};
+                double scale=0;
+                using(var drawing=SettingsForm.Drawing(project,2,(v,d)=>scale=v)){
+                    drawing.LoadTextStyles(project,"_TCH_DIM",styleList);
+                    drawing.Opacity=0;drawing.Show();
+                    Forms.Control Field(string key)=>drawing.Controls.Find(key,true).Single();
+                    void ShowPage(string id,string file){
+                        ((Forms.Button)Field("Nav"+id)).PerformClick();
+                        drawing.Refresh();
+                        using(var bmp=new System.Drawing.Bitmap(drawing.Width,drawing.Height)){
+                            drawing.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,drawing.Width,drawing.Height));
+                            bmp.Save(file+".png");
+                        }
+                        Assert(Field("PlotScale").Visible==(id=="Paper")&&Field("IndexSheetRatio").Visible==(id=="Labels")&&
+                            Field("PavingEdgeColor").Visible==(id=="Labels")&&Field("DrawingPreview").Visible==(id=="Labels"),"drawing tab "+id);
+                        if(id=="Labels"){
+                            // Compare outer edges. A numeric editor has a non-client border.
+                            int LeftOf(string key)=>Field(key).Parent.PointToScreen(Field(key).Location).X;
+                            foreach(var name in new[]{"LabelPathColor","ReminderColor","PavingEdgeColor","ReminderOpacity","PavingEdgeStyle","PavingEdgeScale"})
+                                Assert(LeftOf(name)==LeftOf("ReminderWidth"),"aligned drawing field "+name+" "+LeftOf(name)+" / "+LeftOf("ReminderWidth"));
+                            var preview=Field("DrawingPreview");
+                            Assert(preview.Height>=86 && preview.Parent.ClientRectangle.Contains(preview.Bounds)
+                                && preview.Top>=Field("PavingEdgeScale").Bottom,"visible unclipped preview");
+                        }
+                    }
+                    ShowPage("Paper","drawing-paper");
+                    ShowPage("Labels","drawing-labels");
+                    Assert(drawing.Controls.Find("NavLines",true).Length==0,"combined drawing page");
+                    byte[] Snapshot(){
+                        var view=Field("DrawingPreview");
+                        using(var image=new System.Drawing.Bitmap(view.Width,view.Height))
+                        using(var buffer=new MemoryStream()){
+                            view.DrawToBitmap(image,view.ClientRectangle);
+                            image.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
+                            return buffer.ToArray();
+                        }
+                    }
+                    var before=Snapshot();
+                    ((Forms.NumericUpDown)Field("IndexSheetRatio")).Value=65;
+                    Assert(!before.SequenceEqual(Snapshot()),"index ratio preview");
+                    before=Snapshot();
+                    ((Forms.NumericUpDown)Field("GroundPrecision")).Value=3;
+                    Assert(!before.SequenceEqual(Snapshot()),"ground precision preview");
+                    before=Snapshot();
+                    ((Forms.NumericUpDown)Field("PavingEdgeScale")).Value=2.4m;
+                    Assert(!before.SequenceEqual(Snapshot()),"paving preview");
+                    drawing.Size=drawing.MinimumSize;
+                    ShowPage("Labels","drawing-labels-min");
+                    ShowPage("Paper","drawing-min");
+                    ((Forms.NumericUpDown)Field("PlotScale")).Value=125;
+                    ((Forms.ComboBox)Field("LabelTextStyle")).SelectedItem="Standard";
+                    ((Forms.Button)Field("RepairTextStyles")).PerformClick();
+                    Assert(drawing.DialogResult==Forms.DialogResult.Yes && scale==0,"repair opens independently");
+                    styleList["_TCH_LABEL"]="complex.shx";
+                    drawing.LoadTextStyles(project,"_TCH_DIM",styleList);
+                    drawing.DialogResult=Forms.DialogResult.None;
+                    drawing.AcceptButton.PerformClick();
+                    Assert(scale==125 && project.TextStyleName=="Standard" && project.IndexSheetRatio==.65 &&
+                        project.GroundAreaPrecision==3 && project.PavingEdgeScale==2.4,"settings survive style refresh");
+                }
+                Log("PASS drawing settings tabs and style repair return");
                 TestAttributeSettings(db);
                 TestUpdates();
                 Log("PASS update checks, package integrity and settings");
@@ -1660,11 +1743,11 @@ namespace CadPlugins.LandscapeCadProbe
 
         static void TestUpdates()
         {
-            const string file="LandscapeCad-0.6.100-AutoCAD2020-2026-Setup.exe";
-            var asset=new PluginUpdates.Asset{name=file, browser_download_url=PluginUpdates.Releases+"/download/v0.6.100/"+file,
+            const string file="LandscapeCad-0.7.0-AutoCAD2020-2026-Setup.exe";
+            var asset=new PluginUpdates.Asset{name=file, browser_download_url=PluginUpdates.Releases+"/download/v0.7.0/"+file,
                 size=3,digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
             var json=new ProjectJson();
-            var text=json.Serialize(new {tag_name="v0.6.100",prerelease=false,assets=new[]{asset}});
+            var text=json.Serialize(new {tag_name="v0.7.0",prerelease=false,assets=new[]{asset}});
             var parsed=PluginUpdates.Parse(text);
             Assert(parsed.Installer!=null && parsed.Version>new Version(0,6,99),"numeric version");
             Assert(PluginUpdates.Parse(text.Replace("Hett0000","Other")).Installer==null,"reject external URL");
@@ -1702,15 +1785,50 @@ namespace CadPlugins.LandscapeCadProbe
                 var toggle=(System.Windows.Forms.CheckBox)f.Controls.Find("AttributeInPlace",true).Single();
                 Assert(toggle.Checked&&toggle.Visible,"attribute preference");
                 var updates=(Forms.CheckBox)f.Controls.Find("CheckUpdates",true).Single();
-                Assert(updates.Checked && updates.Visible && f.Controls.Find("CheckNow",true).Single().Visible,"update controls");
-                updates.Checked=false;
-                using(var bmp=new System.Drawing.Bitmap(f.Width,f.Height)){
-                    f.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,f.Width,f.Height));
-                    bmp.Save("attribute-settings.png");
+                var grid=(Forms.DataGridView)f.Controls.Find("Commands",true).Single();
+                void View(string name,string file){
+                    if(name!="Editing")((Forms.Button)f.Controls.Find("Nav"+name,true).Single()).PerformClick();
+                    f.Refresh();
+                    Assert(toggle.Visible==(name=="Editing") && updates.Visible==(name=="Updates") &&
+                        grid.Visible==(name=="Shortcuts"),"only selected settings page visible "+name);
+                    foreach(var control in new Forms.Control[]{toggle,updates,grid,f.Controls.Find("Search",true).Single(),f.Controls.Find("CheckNow",true).Single()})
+                        if(control.Visible)Assert(control.Parent.ClientRectangle.Contains(control.Bounds),"setting fits "+control.Name);
+                    using(var bmp=new System.Drawing.Bitmap(f.Width,f.Height)){
+                        f.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,f.Width,f.Height));
+                        bmp.Save(file+".png");
+                    }
                 }
+                View("Editing","attribute-settings");
                 toggle.Checked=false;
+                View("Shortcuts","settings-shortcuts");
+                var category=(Forms.ComboBox)f.Controls.Find("Category",true).Single();
+                var assigned=(Forms.CheckBox)f.Controls.Find("Assigned",true).Single();
+                var search=(Forms.TextBox)f.Controls.Find("Search",true).Single();
+                category.SelectedItem="工具";assigned.Checked=true;search.Text="qlay";
+                Assert(grid.RowCount==1 && grid[1,0].ReadOnly && Equals(grid[1,0].Value,"QQ"),"fixed QQ");
+                search.Text="qab";
+                Assert(grid.RowCount==1 && Equals(grid.Rows[0].Tag,"LANDCAD_GRID"),"combined shortcut filters");
+                grid.CurrentCell=grid[1,0];grid.BeginEdit(true);
+                ((Forms.TextBox)grid.EditingControl).Text="QABX";
+                View("Updates","settings-updates");
+                Assert(updates.Checked && f.Controls.Find("CheckNow",true).Single().Visible,"update controls");
+                updates.Checked=false;
+                f.Size=f.MinimumSize;
+                View("Shortcuts","settings-min");
+                Assert(search.Text=="qab" && assigned.Checked && category.Text=="工具" && Equals(grid[1,0].Value,"QABX"),"retained edit and filters");
+                ((Forms.Button)f.Controls.Find("NavEditing",true).Single()).PerformClick();
+                Assert(!toggle.Checked && toggle.Visible && !updates.Visible && !grid.Visible && saved==null,"switches pending before OK");
                 f.AcceptButton.PerformClick();
-                Assert(saved!=null&&!saved.AttributeInPlace&&saved.DecimalPlaces==3&&saved.Shortcuts["LANDCAD_GRID"]=="QAB","save preference only");
+                Assert(saved!=null&&!saved.AttributeInPlace&&saved.DecimalPlaces==3&&saved.Shortcuts["LANDCAD_GRID"]=="QABX","save settings across pages");
+            }
+            using(var f=new SystemSettingsForm(prefs,x=>{throw new InvalidOperationException("快捷键重复");}){Opacity=0}){
+                f.Show();
+                ((Forms.Button)f.Controls.Find("NavShortcuts",true).Single()).PerformClick();
+                var grid=(Forms.DataGridView)f.Controls.Find("Commands",true).Single();
+                grid[1,0].Value="QQ";
+                ((Forms.Button)f.Controls.Find("NavEditing",true).Single()).PerformClick();
+                f.AcceptButton.PerformClick();
+                Assert(f.Visible && grid.Visible && Equals(grid[1,0].Value,"QQ"),"return to shortcuts after failed save");
             }
             var json=new ProjectJson();
             var copy=json.Deserialize<UserPreferences>(json.Serialize(saved));
@@ -1718,8 +1836,11 @@ namespace CadPlugins.LandscapeCadProbe
             using(var f=new SystemSettingsForm(copy,x=>saved=x){Opacity=0}){
                 f.Show();
                 var toggle=(System.Windows.Forms.CheckBox)f.Controls.Find("AttributeInPlace",true).Single();
-                toggle.Checked=true;f.CancelButton.PerformClick();
-                Assert(!saved.AttributeInPlace,"cancel does not save");
+                toggle.Checked=true;
+                ((Forms.Button)f.Controls.Find("NavUpdates",true).Single()).PerformClick();
+                ((Forms.CheckBox)f.Controls.Find("CheckUpdates",true).Single()).Checked=true;
+                f.CancelButton.PerformClick();
+                Assert(!saved.AttributeInPlace&&!saved.CheckUpdates,"cancel does not save");
             }
             using(var tx=db.TransactionManager.StartTransaction())
             using(var attribute=new AttributeReference{TextString="测试图名",LayerId=db.LayerZero}){

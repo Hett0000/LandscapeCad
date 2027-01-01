@@ -35,7 +35,10 @@ $suites=if($MenuOrderOnly){'MenuOrder'}elseif($BlockTextOnly){'BlockText'}elseif
 if($LayoutMaterialOnly){$suites=@('MenuOrder','LayoutMaterial')}
 if($MaterialLibraryOnly){$suites=@('LayoutMaterial')}
 if($IndexReviewOnly){$suites=@('IndexReview')}
-if($IndexStyleOnly){$suites=@('IndexStyle','MenuOrder')}
+if($IndexStyleOnly){
+    $suites=@('IndexStyle','MenuOrder')
+    if($AttributeSidebarOnly){$suites+='AttributeSidebar'}
+}
 if($ProjectSelectionOnly){$suites=@('ProjectSelection')}
 if($LayerControlOnly){$suites=@('LayerControl')}
 if($DirectoryEditOnly){$suites=@('DirectoryEdit')}
@@ -92,9 +95,13 @@ foreach($year in $bands.Keys){
                 }
             }
             if($IndexEditorOnly -and $suite -eq 'IndexStyle' -and $year -eq '2023'){$indexSettingsProbe=$run}
-            if(($AttributeHolesOnly -or $AttributeSidebarOnly -or $BlockTextOnly) -and $year -eq '2023'){$settingsProbe=$run}
+            if(($AttributeHolesOnly -or $AttributeSidebarOnly -or $BlockTextOnly) -and $suite -in 'AttributeHoles','AttributeSidebar','BlockText' -and $year -eq '2023'){$settingsProbe=$run}
             if($BlockTextOnly -and !(Select-String -LiteralPath "$run/report.txt" -SimpleMatch 'PASS shared block text' -Quiet)){throw "Missing block text checks $year"}
-            if($AttributeSidebarOnly -and !(Select-String -LiteralPath "$run/report.txt" -SimpleMatch 'PASS attribute and sidebar' -Quiet)){throw "Missing attribute and sidebar checks $year"}
+            if($suite -eq 'AttributeSidebar'){
+                foreach($check in 'attribute and sidebar','IME settings','drawing settings tabs and style repair return'){
+                    if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check $year"}
+                }
+            }
             if($AttributeHolesOnly -and !(Select-String -LiteralPath "$run/report.txt" -SimpleMatch 'PASS attribute settings and hatch cuts' -Quiet)){throw "Missing attribute and hatch checks $year"}
             if($FrameRecognitionOnly -and !(Select-String -LiteralPath "$run/tree.txt" -SimpleMatch 'PASS frame recognition refresh' -Quiet)){throw "Missing frame checks $year"}
             if($IndexReviewOnly){
@@ -115,6 +122,10 @@ foreach($year in $bands.Keys){
                 }
             }
             if($suite -eq 'IndexStyle'){
+                foreach($check in 'style inspection and dialogs are read-only','create only required dimension style','preserve same-name user overrides',
+                    'repair in place and preserve unselected style','style rollback','TCH styles survive DWG reopen','index uses separate Tianzheng note and number styles'){
+                    if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing style test $check for $year"}
+                }
                 foreach($check in 'index dot','elevation cap','section preview','visible third point','offscreen guide suppressed','dialog 3 edit'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check for $year"}
                 }
@@ -157,7 +168,16 @@ if($PublicRelease){
 }
 Copy-Item -LiteralPath "$root/src/LandscapeCad/README.md" -Destination $work
 if($indexSettingsProbe){Copy-Item -LiteralPath "$indexSettingsProbe/index-settings.png" -Destination "$work/Windows/绘图设置.png" -Force}
-if($settingsProbe){Copy-Item -LiteralPath "$settingsProbe/attribute-settings.png" -Destination "$work/Windows/系统设置-H2C快捷键.png" -Force}
+if($settingsProbe){
+    Copy-Item -LiteralPath "$settingsProbe/attribute-settings.png" -Destination "$work/Windows/系统设置-文字编辑.png" -Force
+    Copy-Item -LiteralPath "$settingsProbe/settings-shortcuts.png" -Destination "$work/Windows/系统设置-H2C快捷键.png" -Force
+    Copy-Item -LiteralPath "$settingsProbe/settings-updates.png" -Destination "$work/Windows/系统设置-版本与更新.png" -Force
+    if($AttributeSidebarOnly){
+        Copy-Item -LiteralPath "$settingsProbe/settings-ime.png" -Destination "$work/Windows/系统设置-输入法.png" -Force
+        Copy-Item -LiteralPath "$settingsProbe/drawing-paper.png" -Destination "$work/Windows/绘图设置.png" -Force
+        Copy-Item -LiteralPath "$settingsProbe/drawing-labels.png" -Destination "$work/Windows/绘图设置-标注与线型.png" -Force
+    }
+}
 $ui='Windows/AttributeInPlaceEditor.cuix'
 [IO.Compression.ZipFile]::CreateFromDirectory("$root/src/LandscapeCad/AttributeInPlaceEditor/cui-src","$work/$ui")
 $map[$ui]=(Get-FileHash -LiteralPath "$work/$ui").Hash

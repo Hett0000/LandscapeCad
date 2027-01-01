@@ -78,6 +78,8 @@ namespace CadPlugins.LandscapeCad
             scale.Text=d.Scale;
             upper=Combo(details.Select(x=>x.Name),174,true);upper.Text=d.Upper;
             lower=Combo(new[]{""},174,true);lower.Text=d.Lower;
+            foreach(var name in TangentTextStyles.Names)
+                if(!styles.Contains(name,StringComparer.OrdinalIgnoreCase))styles.Add(name);
             if(!styles.Contains(IndexSymbol.LabelStyle))styles.Add(IndexSymbol.LabelStyle);
             if(!styles.Contains(IndexSymbol.DimensionStyle))styles.Add(IndexSymbol.DimensionStyle);
             indexStyle=Combo(styles,111);noteStyle=Combo(styles,111);
@@ -142,23 +144,14 @@ namespace CadPlugins.LandscapeCad
             if(!string.IsNullOrEmpty(d.IndexStyle)&&!string.IsNullOrEmpty(d.NoteStyle))return;
             var styles=(TextStyleTable)tx.GetObject(db.TextStyleTableId,OpenMode.ForRead);
             string Available(string name){
-                if(string.IsNullOrWhiteSpace(name)||!styles.Has(name))return null;
+                if(string.IsNullOrWhiteSpace(name))return null;
+                if(!styles.Has(name))return TangentTextStyles.Canonical(name);
                 var record=(TextStyleTableRecord)tx.GetObject(styles[name],OpenMode.ForRead);
                 return record.IsDependent||record.IsShapeFile?null:record.Name;
             }
-            var selected=settings.TextStyleName;
-            if(string.IsNullOrEmpty(selected)){
-                selected=TangentPlotScale.IsLoaded&&styles.Has(TangentLeaderText.Dimension)
-                    ?TangentLeaderText.Dimension:((TextStyleTableRecord)tx.GetObject(db.Textstyle,OpenMode.ForRead)).Name;
-            }
-            string tangent=null;
-            if(selected?.StartsWith("_TCH_",StringComparison.OrdinalIgnoreCase)==true&&styles.Has(selected)){
-                var style=(TextStyleTableRecord)tx.GetObject(styles[selected],OpenMode.ForRead);
-                if(!style.IsShapeFile&&!style.IsDependent)tangent=style.Name;
-            }
             if(string.IsNullOrEmpty(d.IndexStyle))d.IndexStyle=Available(settings.IndexTextStyleName)??
-                Available(TangentLeaderText.Label)??Available(TangentLeaderText.Dimension)??tangent??Available("_KCYD_LABLE")??LabelStyle;
-            if(string.IsNullOrEmpty(d.NoteStyle))d.NoteStyle=tangent??(styles.Has("_KCYD_DIM")?"_KCYD_DIM":DimensionStyle);
+                Available(TangentTextStyles.Label)??LabelStyle;
+            if(string.IsNullOrEmpty(d.NoteStyle))d.NoteStyle=Available(settings.TextStyleName)??Available(TangentTextStyles.Dimension)??DimensionStyle;
         }
 
         static void Prepare(Database db,Transaction tx,IndexData d)
@@ -166,7 +159,13 @@ namespace CadPlugins.LandscapeCad
             if(d.SheetRatio<=0||string.IsNullOrEmpty(d.IndexStyle)||string.IsNullOrEmpty(d.NoteStyle))
                 ResolveStyles(db,tx,d);
             var styles=(TextStyleTable)tx.GetObject(db.TextStyleTableId,OpenMode.ForRead);
-            foreach(string name in new[]{LabelStyle,DimensionStyle}){
+            bool annotation=d.Kind==0?(!string.IsNullOrWhiteSpace(d.Upper)||!string.IsNullOrWhiteSpace(d.Lower)):
+                d.Show&&!string.IsNullOrWhiteSpace(d.Kind==3?d.Sheet:d.Scale);
+            bool number=!string.IsNullOrWhiteSpace(d.Number)||(d.Kind!=3&&!string.IsNullOrWhiteSpace(d.Sheet));
+            foreach(string name in new[]{number?d.IndexStyle:null,annotation?d.NoteStyle:null}){
+                if(string.IsNullOrEmpty(name))continue;
+                if(TangentTextStyles.Canonical(name)!=null){TangentTextStyles.Ensure(db,tx,name);continue;}
+                if(name!=LabelStyle && name!=DimensionStyle)continue;
                 if(styles.Has(name))continue;
                 tx.GetObject(styles.ObjectId,OpenMode.ForWrite);
                 var style=new TextStyleTableRecord{Name=name,FileName=name==LabelStyle?"complex.shx":"gbenor.shx",BigFontFileName="gbcbig.shx"};

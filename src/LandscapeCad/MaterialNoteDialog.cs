@@ -86,7 +86,7 @@ namespace CadPlugins.LandscapeCad
             Title(group,"文字样式",10,22,66);
             var styles=((TextStyleTable)tx.GetObject(db.TextStyleTableId,OpenMode.ForRead)).Cast<ObjectId>()
                 .Select(id=>(TextStyleTableRecord)tx.GetObject(id,OpenMode.ForRead)).Where(t=>!t.IsShapeFile&&!t.IsDependent)
-                .Select(t=>t.Name).OrderBy(s=>s);
+                .Select(t=>t.Name).Concat(TangentTextStyles.Names).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(s=>s);
             var style=List(group,"Style",styles,note.Style,82,22,120);
             style.DropDownWidth=230;
             var sizes=new[]{"1","1.5","2","2.5","3","3.5","4","5","6","7","8","10"};

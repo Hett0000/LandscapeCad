@@ -11,7 +11,7 @@
     <CadMatrix>$(MSBuildThisFileDirectory)Hosts.xml</CadMatrix>
   </PropertyGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)'=='LandscapeCad' Or '$(MSBuildProjectName)'=='H2Slope'">
-    <Compile Include="$(MSBuildThisFileDirectory)HostCatalog.cs;$(MSBuildThisFileDirectory)TangentKernel.cs" Link="Compatibility/%(Filename)%(Extension)" />
+    <Compile Include="$(MSBuildThisFileDirectory)HostCatalog.cs;$(MSBuildThisFileDirectory)TangentKernel.cs;$(MSBuildThisFileDirectory)TangentTextStyles.cs" Link="Compatibility/%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(CadMatrix)" LogicalName="LandscapeCad.Hosts.xml" />
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>

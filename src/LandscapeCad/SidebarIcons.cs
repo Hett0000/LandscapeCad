@@ -132,8 +132,6 @@ namespace CadPlugins.LandscapeCad
                     case "BB":Cube();Plus();break;
                     case "MBU":Box(1,1,9,9);Box(6,6,8,8);Dot(10,10);break;
                     case "SVGIMPORT":L(1,11,1,14,14,14,14,11);L(8,1,8,10);L(4,6,8,10,12,6);break;
-                    case "IMESTATUS":Box(1,3,13,10);for(int x=4;x<=12;x+=4){Dot(x,6);}L(5,10,10,10);break;
-                    case "ImeAction":g.DrawArc(ink,2,2,11,11,180,145);g.DrawArc(ink,2,2,11,11,0,145);L(13,1,13,5,9,5);L(2,14,2,10,6,10);break;
                     case "PROJECT":Shape(1,3,6,3,8,5,14,5,14,13,1,13);L(1,7,14,7);break;
                     case "DIRECTORY":Page();L(5,5,7,5);L(5,8,11,8);L(5,11,11,11);break;
                     case "BATCHPLOT":Box(4,1,8,5);Box(1,5,13,6);Box(4,9,8,5);Dot(11,7);break;

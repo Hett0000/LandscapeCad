@@ -108,8 +108,7 @@ namespace CadPlugins.LandscapeCad
                 ("实时坡度", "H2SLOPE"), ("标注设置", "H2SPSET"), ("同步比例", "H2SPSCALE"),
                 ("检查关联", "H2SPCHECK"), ("解除关联", "H2SPDETACH"), Separator,
                 ("图层控制", "QLAY"), Separator, ("快速建块", "BB"), ("块唯一化", "MBU"), Separator,
-                ("导入SVG", "SVGIMPORT"), Separator,
-                ("输入状态", "IMESTATUS"), ("自动切换", "ImeAction") },
+                ("导入SVG", "SVGIMPORT") },
             new[] { ("工程管理", "LANDCAD_PROJECT"), ("图纸目录", "LANDCAD_DIRECTORY"), ("批量打印", "LANDCAD_BATCHPLOT") }
         };
 
@@ -119,13 +118,15 @@ namespace CadPlugins.LandscapeCad
             {
                 yield return ("设置","打开景观施工图","LANDSCAPECAD");
                 foreach(var item in Entries.SelectMany((group,i)=>group.Select(e=>(Sections[i],e.Text,e.Command))))
-                    if(item.Command.Length!=0 && item.Command!="ImeAction") yield return item;
+                    if(item.Command.Length!=0) yield return item;
+                yield return ("设置","文字样式修复","LANDCAD_STYLEFIX");
                 yield return ("乔木灌木","合并苗木表","LANDCAD_TABLE");
                 yield return ("工具","编辑坡度","H2SPEDIT");
                 yield return ("工具","移动坡度","H2SPMOVE");
-                yield return ("工具","自动切换","IMEON");
-                yield return ("工具","关闭切换","IMEOFF");
-                yield return ("工具","输入法诊断","IMEDEBUG");
+                yield return ("设置","输入状态","IMESTATUS");
+                yield return ("设置","开启输入法自动切换","IMEON");
+                yield return ("设置","关闭输入法自动切换","IMEOFF");
+                yield return ("设置","输入法诊断","IMEDEBUG");
                 yield return ("设置","H2C快捷键","H2CKEY");
             }
         }
@@ -237,9 +238,7 @@ namespace CadPlugins.LandscapeCad
                     }
                     var action = Row(entry.Text, i, entry.Command, false);
                     action.Enabled = entry.Command.Length != 0;
-                    if (entry.Command == "ImeAction")
-                        ImeAction.Bind(action, tips, command => Execute(action.Text, command));
-                    else if (action.Enabled)
+                    if (action.Enabled)
                     {
                         action.Click += (sender, args) => Execute(entry.Text, entry.Command);
                         var hint = entry.Command == "LANDCAD_MATERIAL" ? "选择物料和规格、管理物料库或更换区域材料" : entry.Text;

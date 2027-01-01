@@ -54,6 +54,12 @@ namespace CadPlugins.LandscapeCad
             get { var current = Current(); return current == null ? null : enabled?.GetValue(current) as bool?; }
         }
 
+        internal static ImeReport TryReport()
+        {
+            try { return Report(); }
+            catch (Exception) { return null; } // Optional component, including older standalone versions.
+        }
+
         internal static ImeReport Report()
         {
             var current = Current();
@@ -62,7 +68,9 @@ namespace CadPlugins.LandscapeCad
             var log = type.GetField("Log", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(current);
             var details = type.GetMethod("Status")?.Invoke(current, null) as string;
             if (log == null || details == null) return null;
+            var settings=type.GetField("settings",BindingFlags.Instance|BindingFlags.NonPublic)?.GetValue(current);
             return new ImeReport {
+                Saved = settings?.GetType().GetField("Enabled")?.GetValue(settings) as bool? ?? (Running==true),
                 Version = type.Assembly.GetName().Version.ToString(3),
                 Running = Running == true,
                 Logging = log.GetType().GetField("Enabled")?.GetValue(log) as bool? == true,
@@ -87,38 +95,7 @@ namespace CadPlugins.LandscapeCad
     internal sealed class ImeReport
     {
         internal string Version, Details;
-        internal bool Running, Logging;
-    }
-
-    internal static class ImeAction
-    {
-        internal static void Bind(Button button, ToolTip tips, Action<string> execute)
-        {
-            button.Name = "ImeAction";
-            var refresh = new Timer { Interval = 250 };
-            void Sync()
-            {
-                var active = ImeRuntime.Running == true;
-                var command = active ? "IMEOFF" : "IMEON";
-                if (Equals(button.Tag, command)) return;
-                button.Tag = command;
-                button.Text = active ? "关闭切换" : "自动切换";
-                tips.SetToolTip(button, H2cTools.Hint(command, button.Text) + " · " + command);
-            }
-
-            button.Click += (s,e) => {
-                Sync();
-                execute((string)button.Tag);
-            };
-            refresh.Tick += (s,e) => Sync();
-            button.HandleCreated += (s,e) => refresh.Enabled = button.Visible;
-            button.VisibleChanged += (s,e) => {
-                refresh.Enabled = button.Visible;
-                if (button.Visible) Sync();
-            };
-            button.Disposed += (s,e) => refresh.Dispose();
-            Sync();
-        }
+        internal bool Running, Saved, Logging;
     }
 
     internal sealed class ImeReportForm : Form

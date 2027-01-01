@@ -102,48 +102,28 @@ namespace CadPlugins.LandscapeCadProbe
                 var type=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="CadAutoIME").GetType("CadAutoIME.Plugin");
                 var instance=type.GetField("controller",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic).GetValue(null);
                 var wasEnabled=ImeRuntime.Running==true;
-                using(var f=new Forms.Form{Opacity=0,ShowInTaskbar=false,ClientSize=new System.Drawing.Size(120,566)})
-                using(var sidebar=(Forms.Control)Activator.CreateInstance(typeof(Sidebar),true)){
-                    f.Controls.Add(sidebar);sidebar.Dock=Forms.DockStyle.Fill;f.Show();
-                    var panel=sidebar.Controls.OfType<Forms.Panel>().Single();
-                    panel.Controls.OfType<Forms.Button>().Single(b=>b.Text=="+ 工具").PerformClick();
-                    var toggle=panel.Controls.OfType<Forms.Button>().Single(b=>b.Name=="ImeAction");
-                    try{
-                        // Use non-persistent operations only in this disposable host.
-                        foreach(var on in new[]{false,true,false}){
-                            instance.GetType().GetMethod(on?"Enable":"Disable").Invoke(instance,null);
-                            var caption=on?"关闭切换":"自动切换";
-                            var limit=DateTime.UtcNow.AddSeconds(2);
-                            while(toggle.Text!=caption&&DateTime.UtcNow<limit){
-                                Forms.Application.DoEvents();
-                                System.Threading.Thread.Sleep(15);
-                            }
-                            var report=ImeRuntime.Report();
-                            f.ClientSize=new System.Drawing.Size(87,480);
-                            panel.PerformLayout();
-                            if(toggle.Text!=caption||!Equals(toggle.Tag,on?"IMEOFF":"IMEON")||report.Running!=on||
-                               panel.HorizontalScroll.Visible||Forms.TextRenderer.MeasureText(toggle.Text,toggle.Font).Width>toggle.Width)
-                                throw new InvalidOperationException("IME text or action differs from controller");
-                            f.ClientSize=new System.Drawing.Size(120,566);
-                            using(var testButton=new Forms.Button())
-                            using(var tips=new Forms.ToolTip()){
-                                string command=null;
-                                ImeAction.Bind(testButton,tips,c=>command=c);
-                                testButton.PerformClick();
-                                if(command!=(on?"IMEOFF":"IMEON"))throw new InvalidOperationException("IME click dispatched "+command);
-                            }
-                            Capture(sidebar,on?"ime-on":"ime-off");
-                            if(on){
-                                using(var dialog=new ImeReportForm(report){Opacity=0}){
-                                    dialog.Show();
-                                    Capture(dialog,"ime-report");
-                                    if(dialog.Controls["Diagnostic"].Text!=(report.Logging?"关闭诊断日志":"开启诊断日志"))
-                                        throw new InvalidOperationException("IME diagnostics mismatch");
-                                }
-                            }
+                try{
+                    foreach(var on in new[]{false,true,false}){
+                        instance.GetType().GetMethod(on?"Enable":"Disable").Invoke(instance,null);
+                        var report=ImeRuntime.Report();
+                        if(report.Running!=on)throw new InvalidOperationException("IME runtime status");
+                        using(var f=new SystemSettingsForm(new UserPreferences(),p=>{}){Opacity=0}){
+                            f.Show();
+                            ((Forms.Button)f.Controls.Find("NavIme",true).Single()).PerformClick();
+                            var toggle=(Forms.CheckBox)f.Controls.Find("AutoIme",true).Single();
+                            if(!toggle.Visible||toggle.Checked!=report.Saved||f.ImeChanges!="")throw new InvalidOperationException("IME preference");
+                            Capture(f,on?"ime-on":"ime-off");
+                            toggle.Checked=!report.Saved;
+                            if(f.ImeChanges!=(report.Saved?"IMEOFF\n":"IMEON\n"))throw new InvalidOperationException("IME action");
                         }
-                    }finally{instance.GetType().GetMethod(wasEnabled?"Enable":"Disable").Invoke(instance,null);}
-                }
+                        if(on)using(var dialog=new ImeReportForm(report){Opacity=0}){
+                            dialog.Show();
+                            Capture(dialog,"ime-report");
+                            if(dialog.Controls["Diagnostic"].Text!=(report.Logging?"关闭诊断日志":"开启诊断日志"))
+                                throw new InvalidOperationException("IME diagnostics mismatch");
+                        }
+                    }
+                }finally{instance.GetType().GetMethod(wasEnabled?"Enable":"Disable").Invoke(instance,null);}
                 doc.Editor.WriteMessage("\nH2C_PASS ime\n");
             }catch(System.Exception ex){doc.Editor.WriteMessage("\n"+ex.ToString());}
         }
@@ -290,13 +270,11 @@ namespace CadPlugins.LandscapeCadProbe
                     var entries=panel.Controls.Cast<Forms.Control>().Where(c=>c.Visible).OrderBy(c=>c.Top).SkipWhile(c=>c.Text!="− 工具")
                         .Skip(1).TakeWhile(c=>c.Text!="+ 管理出图").ToArray();
                     var actions=entries.OfType<Forms.ButtonBase>().Skip(4).ToArray();
-                    Check(entries.Count(c=>c.Name=="GroupSeparator")==5&&actions.Length==11&&
+                    Check(entries.Count(c=>c.Name=="GroupSeparator")==4&&actions.Length==9&&
                         actions.All(c=>c.Enabled&&c.Text!="H2C快捷键")&&entries.Last()==actions.Last(),
-                        "six tool groups without H2C shortcut row or trailing rule");
+                        "five tool groups without H2C shortcut row or trailing rule");
                     Check(string.Join(" ",actions.Take(9).Select(a=>a.Text))=="实时坡度 标注设置 同步比例 检查关联 解除关联 图层控制 快速建块 块唯一化 导入SVG","slope tools below grids");
-                    Check(actions[9].Text=="输入状态"&&actions[10].Name=="ImeAction"&&
-                        actions[10].Text==(ImeRuntime.Running==true?"关闭切换":"自动切换")&&
-                        actions.All(a=>a is Forms.Button),"IME status and automatic switching retain buttons");
+                    Check(actions.All(a=>a is Forms.Button),"tool actions");
                     var commands=new[]{"QLAY","BB","MBU","SVGIMPORT","H2SLOPE","H2SPEDIT","H2SPMOVE","H2SPSET","H2SPSCALE",
                         "H2SPCHECK","H2SPDETACH","IMESTATUS","IMEON","IMEOFF","IMEDEBUG","H2CKEY"};
                     Check(H2cTools.Input("QLAY")=="LANDCAD_LAYERCONTROL\n"&&H2cTools.Input("BB")=="LANDCAD_QUICKBLOCK\n"&&
@@ -353,12 +331,13 @@ namespace CadPlugins.LandscapeCadProbe
                             }
                         }
                     }
-                    Check(iconCount==63,"63 commands across seven groups");
+                    Check(iconCount==60,"60 commands across seven groups");
                 }
                 bool preferencesWritten=false;
                 using(var form=SettingsForm.System(new UserPreferences(),prefs=>preferencesWritten=true)){
                     form.Opacity=0;form.ShowInTaskbar=false;form.Show();
                     Check(form.Controls.Find("H2cShortcuts",true).Length==0 && form.Controls.Find("Precision",true).Length==0,"single shortcuts panel");
+                    ((Forms.Button)form.Controls.Find("NavShortcuts",true).Single()).PerformClick();
                     Capture(form,"system-shortcuts");
                     ((Forms.Button)form.AcceptButton).PerformClick();
                     Check(form.DialogResult==Forms.DialogResult.OK&&!preferencesWritten,"unchanged preferences preserved");
@@ -378,6 +357,7 @@ namespace CadPlugins.LandscapeCadProbe
                 UserPreferences savedKeys=null;
                 using(var form=SettingsForm.System(new UserPreferences{DecimalPlaces=4},prefs=>savedKeys=prefs)){
                     form.Opacity=0;form.ShowInTaskbar=false;form.Show();
+                    ((Forms.Button)form.Controls.Find("NavShortcuts",true).Single()).PerformClick();
                     var grid=(Forms.DataGridView)form.Controls.Find("Commands",true).Single();
                     var search=(Forms.TextBox)form.Controls.Find("Search",true).Single();
                     search.Text="qlay";
@@ -387,8 +367,7 @@ namespace CadPlugins.LandscapeCadProbe
                     search.Text="lcgrid45";
                     Check(grid.RowCount==1 && Equals(grid[0,0].Value,"方格网"),"shortcut search retains changes");
                     search.Text="";
-                    var nav=form.Controls.OfType<Forms.TableLayoutPanel>().Single().Controls.OfType<Forms.FlowLayoutPanel>().Single();
-                    nav.Controls.OfType<Forms.Button>().Single(b=>b.Text=="工具").PerformClick();
+                    ((Forms.ComboBox)form.Controls.Find("Category",true).Single()).SelectedItem="工具";
                     Check(grid.Rows.Cast<Forms.DataGridViewRow>().All(r=>Equals(r.Cells[3].Value,"工具")) &&
                           grid.Rows.Cast<Forms.DataGridViewRow>().Any(r=>Equals(r.Tag,"H2SPCHECK")),"category filter includes slope commands");
                     Capture(form,"system-tools");

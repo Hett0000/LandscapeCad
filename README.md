@@ -1,6 +1,6 @@
 # LandscapeCad · 景观施工图 CAD 插件
 
-**0.6.64** · Windows x64 · AutoCAD 2020–2026 完整版 · [MIT 免费开源](LICENSE)
+**0.7.0** · Windows x64 · AutoCAD 2020–2026 完整版 · [MIT 免费开源](LICENSE)
 
 LandscapeCad 把苗木布置、地被面积统计、铺装标注和工程出图集中在 AutoCAD 的「景观」侧栏。可以从一组 DWG 识别图框，生成图纸目录，再按选定图幅和打印样式批量输出 PDF。
 
@@ -8,7 +8,7 @@ LandscapeCad 把苗木布置、地被面积统计、铺装标注和工程出图�
 
 ## 获取与运行
 
-**[下载安装器 0.6.64](https://github.com/Hett0000/LandscapeCad/releases/download/v0.6.64/LandscapeCad-0.6.64-AutoCAD2020-2026-Setup.exe)** · [最新正式版与源码](https://github.com/Hett0000/LandscapeCad/releases/latest) · [查看构建说明](docs/开发与发布.md)
+**[下载安装器 0.7.0](https://github.com/Hett0000/LandscapeCad/releases/download/v0.7.0/LandscapeCad-0.7.0-AutoCAD2020-2026-Setup.exe)** · [最新正式版与源码](https://github.com/Hett0000/LandscapeCad/releases/latest) · [查看构建说明](docs/开发与发布.md)
 
 ### 安装与更新
 
@@ -16,7 +16,7 @@ LandscapeCad 把苗木布置、地被面积统计、铺装标注和工程出图�
 2. 运行安装器，勾选 CAD 年份，核对安装汇总。可在同一安装器中更新、修复或卸载。
 3. 重新启动 CAD。若侧栏未显示，输入 `LANDSCAPECAD`。输入 `LANDCAD_HOSTINFO` 后按 F2 可查看宿主、模块和天正加载状态。
 
-**首次升级**需要手动安装 0.6.64。此后可在「设置 → 系统设置」查看版本、检查更新和关闭每日启动检查，也可输入 `LANDCAD_UPDATE`。点击「下载并安装」后，插件会校验安装包并打开向导。请保存图纸，关闭 CAD 和天正，再继续安装。
+**0.6.63 及更早版本**请手动安装 0.7.0。从 0.6.64 起，可在「设置 → 系统设置 → 版本与更新」检查更新，也可输入 `LANDCAD_UPDATE`。点击「下载并安装」后，插件会校验安装包并打开向导。请保存图纸，关闭 CAD 和天正，再继续安装。
 
 含天正标注的工程，请从能正常显示这些标注的天正版本启动 CAD。安装程序未签名，请核对来源和发布页的 SHA256SUMS.txt。
 
@@ -32,6 +32,8 @@ LandscapeCad 把苗木布置、地被面积统计、铺装标注和工程出图�
 在 AutoCAD 中用 `NETLOAD` 加载 `src/LandscapeCad/bin/Release/R24.0/net48/LandscapeCad.dll`，输入 `LANDSCAPECAD` 打开侧栏。保留输出目录下的依赖文件。内置四种基础线图案，有外部 DWG 库时优先读取。
 
 ## 常用任务
+
+0.7.0 将绘图设置收为两页。「图纸与文字」设置比例、单位、字高和文字样式，支持检查及修复天正样式。「标注与线型」可在同一页调整标注、索引、提醒框和铺装边界，并查看实时预览。输入法开关和诊断已移至「系统设置 → 输入法」。
 
 | 任务 | 侧栏入口 | 操作 |
 | --- | --- | --- |

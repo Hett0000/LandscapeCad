@@ -251,7 +251,7 @@ namespace H2Slope
             var position = result.Position(relation);
             double rotation = SlopeGraphic.TextAngle(axisAngle);
             double height = settings.HeightFor(relation.PlotFactor);
-            var textStyle = SlopeTextStyle(db, tr, settings.TextStyle);
+            var textStyle = SlopeTextStyle(db, tr, settings.TextStyle,!inspectOnly);
             string slope = relation.SlopeText(result, settings);
             string length = relation.LengthText(result, settings);
             var layer = EnsureLayer(db, tr, settings.Layer, inspectOnly);
@@ -400,11 +400,13 @@ namespace H2Slope
                     label.DisableUndoRecording(false);
             }
         }
-        internal static ObjectId SlopeTextStyle(Database db, Transaction tr, string name)
+        internal static ObjectId SlopeTextStyle(Database db, Transaction tr, string name,bool create=false)
         {
             var styles = (TextStyleTable)tr.GetObject(db.TextStyleTableId, OpenMode.ForRead);
             if (!string.IsNullOrEmpty(name) && styles.Has(name))
                 return styles[name];
+            if(create)return CadPlugins.LandscapeCad.TangentTextStyles.Ensure(db,tr,
+                CadPlugins.LandscapeCad.TangentTextStyles.Canonical(name)??CadPlugins.LandscapeCad.TangentTextStyles.Dimension);
             if (styles.Has("_TCH_DIM"))
                 return styles["_TCH_DIM"];
             if (styles.Has("_TCH_NUMBER"))
@@ -424,6 +426,8 @@ namespace H2Slope
                 if (!record.IsShapeFile && !record.IsDependent)
                     names.Add(record.Name);
             }
+            foreach(var style in CadPlugins.LandscapeCad.TangentTextStyles.Names)
+                if(!names.Exists(n=>string.Equals(n,style,StringComparison.OrdinalIgnoreCase)))names.Add(style);
             names.Sort(StringComparer.CurrentCultureIgnoreCase);
             return names.ToArray();
         }
