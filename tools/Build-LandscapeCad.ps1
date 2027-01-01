@@ -120,7 +120,7 @@ if (!$ToolsOnly) {
         else{foreach ($id in 'accoremgd','acdbmgd','acdbmgdbrep','acmgd') { "$AutoCADInstallDir/$id.dll" }}
     $refs = $common + $cad + $libs + @('Facades/netstandard','PresentationCore','PresentationFramework',
         'System.Xml','System.Xml.Linq','System.Data','System.IO.Compression','System.Web.Extensions',
-        'System.Runtime.Serialization','Microsoft.CSharp','Microsoft.VisualBasic','System.Xaml')
+        'System.Runtime.Serialization','System.Net.Http','Microsoft.CSharp','Microsoft.VisualBasic','System.Xaml')
     $version = ([xml](Get-Content "$source/LandscapeCad.csproj" -Raw)).Project.PropertyGroup.Version
     $attributes = "$cache$slot/BuildVersion.cs"
     @(

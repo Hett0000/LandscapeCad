@@ -18,6 +18,7 @@ namespace CadPlugins.LandscapeCad
     public sealed class UserPreferences
     {
         public int DecimalPlaces { get; set; } = 2;
+        public bool CheckUpdates { get; set; } = true;
         public bool AttributeInPlace { get; set; } = AttributeInPlaceEditor.UserSettings.LegacyDefault();
         public Dictionary<string,string> Shortcuts { get; set; } = new Dictionary<string,string>();
         internal int Precision => Math.Max(0, Math.Min(6, DecimalPlaces));
@@ -125,7 +126,11 @@ namespace CadPlugins.LandscapeCad
             {
                 doc.Editor.WriteMessage("\n自动加载输入法组件失败。"+error.Message);
             }
-            try { Sidebar.OpenOnStartup(); }
+            try
+            {
+                Sidebar.OpenOnStartup();
+                if (UserPreferences.Read().CheckUpdates) UpdateNotice.Start();
+            }
             catch (System.Exception error)
             {
                 doc.Editor.WriteMessage("\n无法自动显示景观菜单，请用 LANDSCAPECAD 重试。"+error.Message);
@@ -134,6 +139,7 @@ namespace CadPlugins.LandscapeCad
 
         public void Terminate()
         {
+            UpdateNotice.Stop();
             CadApp.Idle -= ShowSidebarOnce;
             labelScale.Detach(CadApp.DocumentManager.MdiActiveDocument);
             PointScheduleDoubleClick.Unregister();

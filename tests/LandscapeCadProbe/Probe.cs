@@ -1493,6 +1493,8 @@ namespace CadPlugins.LandscapeCadProbe
             void Log(string msg)=>File.AppendAllText("report.txt",msg+Environment.NewLine);
             try{
                 TestAttributeSettings(db);
+                TestUpdates();
+                Log("PASS update checks, package integrity and settings");
                 doc.Editor.Command("AIPSTATUS");
                 using(var tx=db.TransactionManager.StartTransaction()){
                     var bt=(BlockTable)tx.GetObject(db.BlockTableId,OpenMode.ForWrite);
@@ -1656,6 +1658,34 @@ namespace CadPlugins.LandscapeCadProbe
             }catch(System.Exception ex){Log(ex.ToString());}
         }
 
+        static void TestUpdates()
+        {
+            const string file="LandscapeCad-0.6.100-AutoCAD2020-2026-Setup.exe";
+            var asset=new PluginUpdates.Asset{name=file, browser_download_url=PluginUpdates.Releases+"/download/v0.6.100/"+file,
+                size=3,digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
+            var json=new ProjectJson();
+            var text=json.Serialize(new {tag_name="v0.6.100",prerelease=false,assets=new[]{asset}});
+            var parsed=PluginUpdates.Parse(text);
+            Assert(parsed.Installer!=null && parsed.Version>new Version(0,6,99),"numeric version");
+            Assert(PluginUpdates.Parse(text.Replace("Hett0000","Other")).Installer==null,"reject external URL");
+            Assert(PluginUpdates.Parse(text.Replace("sha256:","unknown:")).Installer==null,"require digest");
+            bool blocked=false;
+            try{PluginUpdates.Parse(text.Replace("false","true"));}catch(InvalidDataException){blocked=true;}
+            Assert(blocked,"reject prerelease");
+            foreach(string data in new[]{"abc","abd","ab","abcd"})
+            {
+                bool success=false;
+                using(var src=new MemoryStream(System.Text.Encoding.ASCII.GetBytes(data)))
+                using(var dest=new FileStream("update-test.tmp",FileMode.Create,FileAccess.ReadWrite,FileShare.None,4096,FileOptions.DeleteOnClose))
+                {
+                    try{PluginUpdates.CopyVerified(src,dest,asset,n=>{},System.Threading.CancellationToken.None).GetAwaiter().GetResult();success=true;}
+                    catch(InvalidDataException){}
+                }
+                Assert(success==(data=="abc"),"verify "+data);
+            }
+            Assert(LinePattern.BuiltIns().All(p=>p.Strokes.Length>0&&p.Aspect>0),"built-in pattern fallback");
+        }
+
         static void TestAttributeSettings(Database db)
         {
             var prefs=new UserPreferences{AttributeInPlace=true,DecimalPlaces=3};
@@ -1665,6 +1695,9 @@ namespace CadPlugins.LandscapeCadProbe
                 f.Show();f.Refresh();
                 var toggle=(System.Windows.Forms.CheckBox)f.Controls.Find("AttributeInPlace",true).Single();
                 Assert(toggle.Checked&&toggle.Visible,"attribute preference");
+                var updates=(Forms.CheckBox)f.Controls.Find("CheckUpdates",true).Single();
+                Assert(updates.Checked && updates.Visible && f.Controls.Find("CheckNow",true).Single().Visible,"update controls");
+                updates.Checked=false;
                 using(var bmp=new System.Drawing.Bitmap(f.Width,f.Height)){
                     f.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,f.Width,f.Height));
                     bmp.Save("attribute-settings.png");
@@ -1675,7 +1708,7 @@ namespace CadPlugins.LandscapeCadProbe
             }
             var json=new ProjectJson();
             var copy=json.Deserialize<UserPreferences>(json.Serialize(saved));
-            Assert(!copy.AttributeInPlace,"switch retained");
+            Assert(!copy.AttributeInPlace && !copy.CheckUpdates,"switches retained");
             using(var f=new SystemSettingsForm(copy,x=>saved=x){Opacity=0}){
                 f.Show();
                 var toggle=(System.Windows.Forms.CheckBox)f.Controls.Find("AttributeInPlace",true).Single();

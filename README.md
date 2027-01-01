@@ -1,6 +1,6 @@
 # LandscapeCad · 景观施工图 CAD 插件
 
-**0.6.62** · Windows x64 · AutoCAD 2020–2026 完整版 · [MIT 免费开源](LICENSE)
+**0.6.63** · Windows x64 · AutoCAD 2020–2026 完整版 · [MIT 免费开源](LICENSE)
 
 LandscapeCad 把苗木布置、地被面积统计、铺装标注和工程出图集中在 AutoCAD 的「景观」侧栏。可以从一组 DWG 识别图框，生成图纸目录，再按选定图幅和打印样式批量输出 PDF。
 
@@ -8,24 +8,28 @@ LandscapeCad 把苗木布置、地被面积统计、铺装标注和工程出图�
 
 ## 获取与运行
 
-[下载最新源码](https://github.com/Hett0000/LandscapeCad/releases/latest) · [查看构建说明](docs/开发与发布.md)
+**[下载安装器 0.6.63](https://github.com/Hett0000/LandscapeCad/releases/download/v0.6.63/LandscapeCad-0.6.63-AutoCAD2020-2026-Setup.exe)** · [最新正式版与源码](https://github.com/Hett0000/LandscapeCad/releases/latest) · [查看构建说明](docs/开发与发布.md)
 
-GitHub 首次发布提供源码及构建脚本。使用 Windows x64 和 PowerShell 7，在解压后的项目根目录运行以下命令，以 AutoCAD 2023 为例。
+### 安装与更新
+
+1. 在日常绘图账户下启动一次目标版本的 AutoCAD，保存工作并关闭 CAD 和天正。
+2. 运行安装器，勾选 CAD 年份，核对安装汇总。可在同一安装器中更新、修复或卸载。
+3. 重新启动 CAD。若侧栏未显示，输入 `LANDSCAPECAD`。输入 `LANDCAD_HOSTINFO` 后按 F2 可查看宿主、模块和天正加载状态。
+
+**首次升级**需要手动安装 0.6.63。此后可在「设置 → 系统设置」查看版本、检查更新和关闭每日启动检查，也可输入 `LANDCAD_UPDATE`。点击「下载并安装」后，插件会校验安装包并打开向导。请保存图纸，关闭 CAD 和天正，再继续安装。
+
+含天正标注的工程，请从能正常显示这些标注的天正版本启动 CAD。安装程序未签名，请核对来源和发布页的 SHA256SUMS.txt。
+
+### 从源码编译
+
+使用 Windows x64 和 PowerShell 7，在解压后的项目根目录运行以下命令，以 AutoCAD 2023 为例。
 
 ```powershell
 ./tools/Restore-LandscapeDependencies.ps1
 ./tools/Build-LandscapeCad.ps1 -AutoCADYear 2023 -SdkBand -WithTests -ProbeOnly
 ```
 
-在 AutoCAD 中用 `NETLOAD` 加载 `src/LandscapeCad/bin/Release/R24.0/net48/LandscapeCad.dll`，输入 `LANDSCAPECAD` 打开侧栏。保留输出目录下的依赖文件。需要线图案库的功能须另行提供 DWG 资源。
-
-### 已有完整安装包时
-
-1. 在日常绘图账户下启动一次目标版本的 AutoCAD，保存工作并关闭 CAD 和天正。
-2. 使用发行版的 `LandscapeCad-0.6.62-AutoCAD2020-2026-Setup.exe`，勾选 CAD 年份，核对安装汇总。可在同一安装器中更新、修复或卸载。
-3. 重新启动 CAD。若侧栏未显示，输入 `LANDSCAPECAD`。输入 `LANDCAD_HOSTINFO` 后按 F2 可查看宿主、模块和天正加载状态。
-
-含天正标注的工程，请从能正常显示这些标注的天正版本启动 CAD。普通图纸可直接使用 AutoCAD。安装程序未签名，请核对来源和对应文件的 SHA-256。
+在 AutoCAD 中用 `NETLOAD` 加载 `src/LandscapeCad/bin/Release/R24.0/net48/LandscapeCad.dll`，输入 `LANDSCAPECAD` 打开侧栏。保留输出目录下的依赖文件。内置四种基础线图案，有外部 DWG 库时优先读取。
 
 ## 常用任务
 
@@ -49,7 +53,7 @@ GitHub 首次发布提供源码及构建脚本。使用 Windows x64 和 PowerShe
 | CAD 年份 | 模块 | 运行时 | 本版验证 |
 | --- | --- | --- | --- |
 | 2020 | R23 | .NET Framework 4.8 | SDK 编译 |
-| 2021–2024 | Windows | .NET Framework 4.8 | 2023 核心控制台，2023 + 天正 T20 V9 桌面出图 |
+| 2021–2024 | Windows | .NET Framework 4.8 | 2023 核心控制台 |
 | 2025–2026 | R25 | .NET 8 目标，使用 CAD 自带运行时 | 2026 核心控制台 |
 
 同系列其他年份、其他天正版本及实体打印机仍需分别验证。详细功能和历次测试记录见[使用手册](src/LandscapeCad/README.md)。

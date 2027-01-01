@@ -24,9 +24,8 @@ namespace CadPlugins.LandscapeCad
         internal static LinePattern[] Library(Action<string> report)
         {
             string dir=Path.Combine(Path.GetDirectoryName(typeof(LinePattern).Assembly.Location),"Data","Dwg","LinePattern","Standard");
-            if(!Directory.Exists(dir)) throw new InvalidOperationException("找不到线图案目录："+dir);
             var result=new List<LinePattern>();
-            foreach(var file in Directory.GetFiles(dir,"*.dwg"))
+            foreach(var file in Directory.Exists(dir)?Directory.GetFiles(dir,"*.dwg"):Array.Empty<string>())
             {
                 try
                 {
@@ -37,11 +36,28 @@ namespace CadPlugins.LandscapeCad
                 }
                 catch(Exception ex) { report("跳过 "+Path.GetFileName(file)+"，"+ex.Message); }
             }
-            if(result.Count==0) throw new InvalidOperationException("没有可读取的线图案："+dir);
+            if(result.Count==0) return BuiltIns();
             return result.OrderBy(p=>{
                 int i=Array.IndexOf(StandardOrder,p.Name);
                 return i<0 ? int.MaxValue : i;
             }).ThenBy(p=>p.Name).ToArray();
+        }
+
+        // Public builds do not redistribute third-party drawing libraries.
+        internal static LinePattern[] BuiltIns()
+        {
+            Point2d[] Sample(Func<double,Point2d> point) =>
+                Enumerable.Range(0,65).Select(i=>point(i*Math.PI/32)).ToArray();
+            return new[]{
+                new LinePattern{Name="45度线",Aspect=.4,Samples=20,
+                    Strokes=new[]{new[]{new Point2d(0,0),new Point2d(2.5,1)}}},
+                new LinePattern{Name="圆环",Aspect=1,Samples=7,IsRing=true,
+                    Strokes=new[]{Sample(a=>new Point2d(.5+.5*Math.Cos(a),.5+.5*Math.Sin(a)))}},
+                new LinePattern{Name="波浪线",Aspect=2,Samples=6,
+                    Strokes=new[]{Sample(a=>new Point2d(a/(2*Math.PI),.5+.5*Math.Sin(a)))}},
+                new LinePattern{Name="折线",Aspect=1,Samples=10,
+                    Strokes=new[]{new[]{new Point2d(0,0),new Point2d(.5,1),new Point2d(1,0)}}}
+            };
         }
 
         private static LinePattern Read(string file)

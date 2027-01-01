@@ -153,7 +153,7 @@ namespace CadPlugins.LandscapeCad
             if (palette == null)
             {
                 var bar = new Sidebar();
-                var host = new PaletteSet("景观", new Guid("59C206FB-100B-4D8A-B5D7-A39F87B918EF"))
+                var host = new PaletteSet("景观 " + PluginUpdates.Current, new Guid("59C206FB-100B-4D8A-B5D7-A39F87B918EF"))
                 {
                     Style = PaletteSetStyles.ShowCloseButton | PaletteSetStyles.ShowAutoHideButton,
                     DockEnabled = DockSides.Left | DockSides.Right,

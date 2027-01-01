@@ -1,5 +1,9 @@
 LandscapeCad 绿化插件  |  AutoCAD 2020–2026 x64
 
+版本与更新
+从「设置 → 系统设置」查看当前版本，点击「检查更新」或输入 LANDCAD_UPDATE。启动时每天自动检查一次，可在系统设置中关闭。手动选择下载后，校验通过会自动打开安装程序。请保存图纸，退出 CAD 和天正，待后台打印完成后继续更新。
+发布页 https://github.com/Hett0000/LandscapeCad/releases/latest
+
 安装与启动
 使用日常绘图的 Windows 账户安装。2020–2024 需要 .NET Framework 4.8。2025、2026 使用 CAD 所需的 .NET 桌面运行时。
 先启动一次 CAD 完成用户配置，保存图纸并退出 CAD 和天正，再双击安装程序。

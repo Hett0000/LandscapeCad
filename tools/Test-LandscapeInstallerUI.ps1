@@ -1,6 +1,6 @@
 #requires -Version 7.0
 # Exercise only the private test installer and its own wizard process.
-param([string]$PriorBuild)
+param([string]$PriorBuild,[switch]$UpdatePromptOnly)
 $ErrorActionPreference='Stop'
 $r=& "$PSScriptRoot/Build-LandscapeInstaller.ps1" -TestBuild
 $dir=(Resolve-Path $r.Workspace).Path
@@ -118,12 +118,17 @@ try{
         if($LASTEXITCODE){throw 'Previous installer build failed'}
         $first=(Get-Item "$priorOut/*-Setup.exe").FullName
     }
-    Open-LandscapeTestWindow 'fresh'
+    if($UpdatePromptOnly){
+        Open-LandscapeTestWindow 'FROMCAD'
+        [void](Wait-LandscapeControl '保存全部图纸，关闭 AutoCAD 和天正')
+        Invoke-LandscapeClick '^确定'
+    }else{Open-LandscapeTestWindow 'fresh'}
     [void](Wait-LandscapeControl '^首次安装')
     Save-LandscapeWizardImage 'fresh'
     Invoke-LandscapeClick '^取消'
     Invoke-LandscapeClick '' 6
     if(!$stub.WaitForExit(15000)){throw 'Fresh wizard did not close'}
+    if($UpdatePromptOnly){'PASS update prompt, setup opened and cancelled';return}
     Invoke-LabSilent $first
     if(!(Test-Path $reg) -or !(Test-Path $remove)){throw 'Missing test installation'}
     if($PriorBuild){

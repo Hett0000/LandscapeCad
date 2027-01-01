@@ -19,6 +19,8 @@ AppName={#Title}
 AppVersion={#Version}
 AppVerName={#Title}
 AppPublisher=LandscapeCad
+AppPublisherURL=https://github.com/Hett0000/LandscapeCad
+AppUpdatesURL=https://github.com/Hett0000/LandscapeCad/releases/latest
 VersionInfoVersion={#Version}.0
 VersionInfoDescription=LandscapeCad 绿化插件安装程序
 UninstallDisplayName={#Title}  ·  AutoCAD 2020–2026
@@ -52,7 +54,7 @@ Name: "zh"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#Stage}\Contents\Windows\*"; DestDir: "{app}\Contents\Windows"; Excludes: "\*.dll,\Data\*,\H2C\*"; Flags: ignoreversion recursesubdirs
 Source: "{#Stage}\Contents\Windows\*.dll"; DestDir: "{app}\Contents\Windows"; Flags: ignoreversion; Check: IncludesBand(2021,2024)
-Source: "{#Stage}\Contents\Windows\Data\*"; DestDir: "{app}\Contents\Windows\Data"; Flags: ignoreversion recursesubdirs; Check: IncludesBand(2021,2024)
+Source: "{#Stage}\Contents\Windows\Data\*"; DestDir: "{app}\Contents\Windows\Data"; Flags: ignoreversion recursesubdirs skipifsourcedoesntexist; Check: IncludesBand(2021,2024)
 Source: "{#Stage}\Contents\Windows\H2C\*"; DestDir: "{app}\Contents\Windows\H2C"; Flags: ignoreversion recursesubdirs; Check: IncludesBand(2021,2024)
 Source: "{#Stage}\Contents\R23\*"; DestDir: "{app}\Contents\R23"; Flags: ignoreversion recursesubdirs; Check: SelectedYear(2020)
 Source: "{#Stage}\Contents\R25\*"; DestDir: "{app}\Contents\R25"; Flags: ignoreversion recursesubdirs; Check: IncludesBand(2025,2026)
@@ -125,6 +127,9 @@ end;
 
 function InitializeSetup: Boolean;
 begin
+  if (ExpandConstant('{param:FROMCAD|0}')='1') and not WizardSilent then
+    MsgBox('新版安装包已下载。请先保存全部图纸，关闭 AutoCAD 和天正，并等待后台打印完成。'+#13#10+
+           '安装程序将保持打开，退出 CAD 后即可继续更新。',mbInformation,MB_OK);
   DetectHosts;
   Result:=(HostError='') or not WizardSilent;
   if not Result then SuppressibleMsgBox(HostError,mbError,MB_OK,IDOK);
@@ -382,7 +387,7 @@ begin
       Years:=Years+IntToStr(Y);
     end;
   ChosenYears:=Years;
-  Result:='安装内容    绿化插件 {#Version}、H2C 工具、线图案库和示例'+NewLine+
+  Result:='安装内容    绿化插件 {#Version}、H2C 工具及线图案'+NewLine+
     '绘图设备    LandscapeCad PDF（85 种图幅）'+NewLine+NewLine+
     '插件目录'+NewLine+Space+ExpandConstant('{app}');
   for Y:=2020 to 2026 do

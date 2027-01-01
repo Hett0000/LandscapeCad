@@ -102,6 +102,12 @@ namespace CadPlugins.LandscapeCad
             }
         }, false);
 
+        [CommandMethod("LANDCAD_UPDATE", CommandFlags.Modal)]
+        public void UpdatePlugin()
+        {
+            using (var form = new UpdateForm()) CadApp.ShowModalDialog(form);
+        }
+
         [CommandMethod("LANDCAD_SYSTEM", CommandFlags.Modal)]
         public void SystemSettings() => Run((doc, db, ed) =>
         {

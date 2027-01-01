@@ -42,7 +42,10 @@ foreach($folder in 'R23','Windows','R25'){
     }
     if([Reflection.AssemblyName]::GetAssemblyName("$stage/Contents/$folder/LandscapeCad.dll").Version.ToString(3) -ne $version){throw 'DLL version mismatch'}
 }
-Copy-Item -Path "$Package/Windows/*.png","$Package/Windows/*.xlsx","$Package/Windows/示例","$Package/Windows/licenses","$Package/Windows/Plotters","$Package/build.json" -Destination $dest -Recurse
+if(!$meta.PublicRelease){
+    Copy-Item -Path "$Package/Windows/*.png","$Package/Windows/*.xlsx","$Package/Windows/示例" -Destination $dest -Recurse
+}
+Copy-Item -LiteralPath "$Package/Windows/licenses","$Package/Windows/Plotters","$Package/build.json","$root/LICENSE","$root/THIRD_PARTY_NOTICES.md" -Destination $dest -Recurse
 Copy-Item -LiteralPath "$root/src/LandscapeCad/README.md" -Destination $dest
 Get-Content "$root/installer/使用说明.txt" -Raw -Encoding utf8 | Set-Content -LiteralPath "$dest/使用说明.txt" -Encoding utf8BOM
 $manifest=(Get-Content "$root/installer/PackageContents.xml" -Raw -Encoding utf8).Replace('@VERSION@',$version)

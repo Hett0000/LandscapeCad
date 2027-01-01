@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../Compatibility/CadTarget.props" />
   <PropertyGroup>
-    <Version>0.6.62</Version>
+    <Version>0.6.63</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PDFsharp" Version="1.50.5147" />
@@ -11,6 +11,7 @@
     <Reference Include="Microsoft.VisualBasic" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Net.Http" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="accoremgd" HintPath="$(AutoCADInstallDir)\accoremgd.dll" Private="false" />

@@ -16,6 +16,7 @@ param([string]$AssetDirectory="$PSScriptRoot/../dist/LandscapeCad-0.6.34-AutoCAD
       [switch]$MaterialLibraryOnly,
       [switch]$PavingProjectOnly,
       [switch]$AttributeSidebarOnly,
+      [switch]$PublicRelease,
       [string]$Results="$PSScriptRoot/obj")
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/CadHost.ps1"
@@ -23,8 +24,8 @@ $root=Split-Path $PSScriptRoot
 $version=([xml](Get-Content "$root/src/LandscapeCad/LandscapeCad.csproj" -Raw)).Project.PropertyGroup.Version
 $bands=[ordered]@{'2020'='R23';'2023'='Windows';'2026'='R25'}
 $dest="$root/dist/LandscapeCad-$version-AutoCAD2020-2026"
-if(!(Test-Path -LiteralPath "$root/Data/Dwg/LinePattern/Standard") -or
-    !(Get-ChildItem -LiteralPath "$root/Data/Dwg/LinePattern/Standard" -File -Filter '*.dwg')){
+if(!$PublicRelease -and (!(Test-Path -LiteralPath "$root/Data/Dwg/LinePattern/Standard") -or
+    !(Get-ChildItem -LiteralPath "$root/Data/Dwg/LinePattern/Standard" -File -Filter '*.dwg'))){
     throw 'Full releases require the authorized DWG line pattern library. See docs/开发与发布.md.'
 }
 $assets=(Resolve-Path -LiteralPath $AssetDirectory).Path
@@ -61,13 +62,14 @@ foreach($year in $bands.Keys){
         $files+=$name
     }
     $files+=@(Get-ChildItem "$root/src/LandscapeCad/H2C/*.lsp" | ForEach-Object {"H2C/$($_.Name)"})
-    $files+=@(Get-ChildItem "$root/Data/Dwg/LinePattern/Standard/*.dwg"|ForEach-Object {"Data/Dwg/LinePattern/Standard/$($_.Name)"})
+    if(!$PublicRelease){$files+=@(Get-ChildItem "$root/Data/Dwg/LinePattern/Standard/*.dwg"|ForEach-Object {"Data/Dwg/LinePattern/Standard/$($_.Name)"})}
     $runs=@()
     if($year -ne '2020'){
         foreach($suite in $suites){
             $last=Get-Content "$Results/result-$year-$suite.txt" -Tail 1
             if($last -notmatch '^Artifacts: (.+)$'){throw "No passing $year $suite test"}
             $run=$Matches[1]
+            if($suite -eq 'AttributeSidebar' -and !(Select-String -LiteralPath "$run/report.txt" -SimpleMatch 'PASS update checks, package integrity and settings' -Quiet)){throw "Missing update checks $year"}
             if($PrintRefreshOnly){
                 foreach($check in 'printer preferences','cached drawing','one rescan','updated PDF','missing frame isolated','retry refresh','live open DWG refresh'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check for $year"}
@@ -142,7 +144,17 @@ foreach($year in $bands.Keys){
     }
     Write-Host "$folder R$($band.Release) $($files.Count) files $($runs.Count) host suites"
 }
-Copy-Item -Path "$assets/*.png","$assets/*.xlsx","$assets/示例","$assets/licenses","$assets/Plotters" -Destination "$work/Windows" -Recurse
+if($PublicRelease){
+    Copy-Item -LiteralPath "$PSScriptRoot/lib/net48/licenses" -Destination "$work/Windows" -Recurse
+    foreach($profile in 'LandscapeCad PDF.pc3','PMP Files/LandscapeCad PDF.pmp'){
+        $target="$work/Windows/Plotters/$profile"
+        [void][IO.Directory]::CreateDirectory((Split-Path $target))
+        Copy-Item -LiteralPath "$assets/Plotters/$profile" -Destination $target
+    }
+    $menuProbe=$settingsProbe=$indexSettingsProbe=$null
+}else{
+    Copy-Item -Path "$assets/*.png","$assets/*.xlsx","$assets/示例","$assets/licenses","$assets/Plotters" -Destination "$work/Windows" -Recurse
+}
 Copy-Item -LiteralPath "$root/src/LandscapeCad/README.md" -Destination $work
 if($indexSettingsProbe){Copy-Item -LiteralPath "$indexSettingsProbe/index-settings.png" -Destination "$work/Windows/绘图设置.png" -Force}
 if($settingsProbe){Copy-Item -LiteralPath "$settingsProbe/attribute-settings.png" -Destination "$work/Windows/系统设置-H2C快捷键.png" -Force}
@@ -168,7 +180,7 @@ figcaption{background:#dce4ea;padding:6px 9px;font-size:12px}img{display:block}
 <main>$($views -join [Environment]::NewLine)</main></html>
 "@ | Set-Content -LiteralPath "$work/主菜单预览.html" -Encoding utf8
 }
-[ordered]@{Version=$version;AutoCAD='2020-2026';Tested=@(2023,2026);Suites=@($suites);SHA256=$map} | ConvertTo-Json -Depth 5 | Set-Content "$work/build.json" -Encoding utf8
+[ordered]@{Version=$version;AutoCAD='2020-2026';PublicRelease=[bool]$PublicRelease;Tested=@(2023,2026);Suites=@($suites);SHA256=$map} | ConvertTo-Json -Depth 5 | Set-Content "$work/build.json" -Encoding utf8
 $null=New-Item -ItemType Directory -Path $dest
 Copy-Item "$work/*" -Destination $dest -Recurse
 $dest

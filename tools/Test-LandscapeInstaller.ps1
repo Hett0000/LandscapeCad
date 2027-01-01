@@ -65,7 +65,16 @@ try{
         $path=Join-Path $bundle ([IO.Path]::GetRelativePath($stage,$file.FullName))
         if((Get-FileHash -LiteralPath $path).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash){throw "Damaged file $path"}
     }
-    Assert-LandscapeSetup ($source.Count -ge 90) "$($source.Count) matching installed files"
+    $manifest=Get-Content "$stage/Contents/Windows/build.json" -Raw|ConvertFrom-Json -AsHashtable
+    if($manifest.PublicRelease){
+        $expected=@($manifest.SHA256.Keys)+@('Windows/使用说明.txt','Windows/build.json','Windows/LICENSE','Windows/README.md',
+            'Windows/THIRD_PARTY_NOTICES.md','Windows/Plotters/LandscapeCad PDF.pc3','Windows/Plotters/PMP Files/LandscapeCad PDF.pmp')
+        $expected+=@(Get-ChildItem "$PSScriptRoot/lib/net48/licenses/*.txt"|ForEach-Object {"Windows/licenses/$($_.Name)"})
+        $actual=@($source|ForEach-Object {[IO.Path]::GetRelativePath("$stage/Contents",$_.FullName).Replace('\','/')})
+        Assert-LandscapeSetup (!(Compare-Object $expected $actual) -and !($actual -match '\.(dwg|xlsx|png|pdf|bak|pdb)$')) "$($source.Count) public files match manifest, no private assets"
+    }else{
+        Assert-LandscapeSetup ($source.Count -ge 90) "$($source.Count) matching installed files"
+    }
     Assert-LandscapeSetup ((Test-Path $pc) -and (Test-Path $pm)) 'Plotter pair present'
     foreach($year in $years){
         $base="$work\lab\模拟用户\$year\Plotters"

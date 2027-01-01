@@ -15,6 +15,7 @@ namespace CadPlugins.LandscapeCad
         private readonly TextBox search=new TextBox{Name="Search",Width=172,Anchor=AnchorStyles.Left};
         private readonly Label summary=Caption("",Muted);
         private readonly Label hint=Caption("",Muted);
+        private readonly CheckBox checkUpdates=new CheckBox{Name="CheckUpdates",Text="启动时检查更新（每天一次）",AutoSize=true,Anchor=AnchorStyles.Left};
         private readonly CheckBox attributeEdit=new CheckBox{Name="AttributeInPlace",Text="双击编辑块内文字",AutoSize=true,Anchor=AnchorStyles.Left};
         private readonly List<Button> groups=new List<Button>();
         private readonly UserPreferences original;
@@ -40,13 +41,13 @@ namespace CadPlugins.LandscapeCad
         {
             original=settings;this.save=save;
             Text="系统设置";Font=new Font("Microsoft YaHei UI",9);bold=new Font(Font,FontStyle.Bold);
-            ClientSize=new Size(812,564);MinimumSize=new Size(786,560);
+            ClientSize=new Size(812,608);MinimumSize=new Size(786,560);
             ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;
             BackColor=Color.White;ForeColor=Ink;AutoScaleMode=AutoScaleMode.Dpi;
-            var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=4,Padding=new Padding(16,8,16,6)};
+            var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=5,Padding=new Padding(16,8,16,6)};
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,152));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-            foreach(int h in new[]{40,44,0,49}) root.RowStyles.Add(h==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,h));
+            foreach(int h in new[]{40,44,0,44,49}) root.RowStyles.Add(h==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,h));
             Controls.Add(root);
             root.Controls.Add(Heading("文字编辑"),0,0);
             attributeEdit.Checked=settings.AttributeInPlace;
@@ -94,7 +95,20 @@ namespace CadPlugins.LandscapeCad
             accept.Click+=(s,e)=>Finish();cancel.DialogResult=DialogResult.Cancel;CancelButton=cancel;AcceptButton=accept;
             hint.AutoSize=false;hint.Dock=DockStyle.Fill;hint.AutoEllipsis=true;
             footer.Controls.Add(hint);footer.Controls.Add(accept);footer.Controls.Add(cancel);
-            root.Controls.Add(footer,0,3);root.SetColumnSpan(footer,2);
+            root.Controls.Add(Heading("版本与更新"),0,3);
+            var updates=new TableLayoutPanel{ColumnCount=3,RowCount=1,Dock=DockStyle.Fill,Margin=Padding.Empty};
+            updates.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            updates.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            updates.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            checkUpdates.Checked=settings.CheckUpdates;
+            var check=ActionButton(UpdateNotice.Available?"发现新版":"检查更新",104);
+            check.Name="CheckNow";
+            check.Click+=(s,e)=>{using(var form=new UpdateForm())form.ShowDialog(this);};
+            updates.Controls.Add(Caption("LandscapeCad  "+PluginUpdates.Current+"     ",Ink));
+            updates.Controls.Add(checkUpdates);
+            updates.Controls.Add(check);
+            root.Controls.Add(updates,1,3);
+            root.Controls.Add(footer,0,4);root.SetColumnSpan(footer,2);
             foreach(var item in commands)
                 if(settings.Shortcuts!=null && settings.Shortcuts.TryGetValue(item.Command,out var key)) edits[item.Command]=key;
             search.TextChanged+=(s,e)=>Populate();
@@ -182,9 +196,9 @@ namespace CadPlugins.LandscapeCad
             try
             {
                 if(!grid.EndEdit())return;
-                var next=new UserPreferences{DecimalPlaces=original.Precision,Shortcuts=new Dictionary<string,string>(edits),AttributeInPlace=attributeEdit.Checked};
+                var next=new UserPreferences{DecimalPlaces=original.Precision,Shortcuts=new Dictionary<string,string>(edits),AttributeInPlace=attributeEdit.Checked,CheckUpdates=checkUpdates.Checked};
                 var before=original.Shortcuts??new Dictionary<string,string>();
-                bool changed=original.AttributeInPlace!=next.AttributeInPlace||before.Count!=edits.Count ||
+                bool changed=original.CheckUpdates!=next.CheckUpdates||original.AttributeInPlace!=next.AttributeInPlace||before.Count!=edits.Count ||
                     edits.Any(p=>!before.TryGetValue(p.Key,out var value) || value!=p.Value);
                 if(changed)save(next);
                 DialogResult=DialogResult.OK;
