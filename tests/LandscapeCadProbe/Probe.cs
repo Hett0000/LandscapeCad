@@ -1672,6 +1672,12 @@ namespace CadPlugins.LandscapeCadProbe
             bool blocked=false;
             try{PluginUpdates.Parse(text.Replace("false","true"));}catch(InvalidDataException){blocked=true;}
             Assert(blocked,"reject prerelease");
+            var marker=Path.GetFullPath("update-marker-test.tmp");
+            File.WriteAllText(marker,"abc");
+            try{
+                PluginUpdates.MarkDownloaded(marker);
+                Assert(File.ReadAllText(marker)=="abc","source marker preserves download");
+            }finally{File.Delete(marker);}
             foreach(string data in new[]{"abc","abd","ab","abcd"})
             {
                 bool success=false;

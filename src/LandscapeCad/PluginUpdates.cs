@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -118,6 +120,22 @@ namespace CadPlugins.LandscapeCad
             }
         }
 
+        // .NET Framework rejects alternate data stream paths before calling Windows.
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true,ExactSpelling=true)]
+        private static extern SafeFileHandle CreateFileW(string name,uint access,uint share,IntPtr security,
+            uint creation,uint attributes,IntPtr template);
+
+        internal static void MarkDownloaded(string file)
+        {
+            const uint GenericWrite=0x40000000, CreateAlways=2, Normal=0x80;
+            using(var handle=CreateFileW(file+":Zone.Identifier",GenericWrite,0,IntPtr.Zero,CreateAlways,Normal,IntPtr.Zero))
+            {
+                if(handle.IsInvalid)throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                byte[] mark=Encoding.ASCII.GetBytes("[ZoneTransfer]\r\nZoneId=3\r\n");
+                using(var stream=new FileStream(handle,FileAccess.Write))stream.Write(mark,0,mark.Length);
+            }
+        }
+
         internal static async Task<string> Download(Release release,Action<int> progress,CancellationToken token)
         {
             var asset=release.Installer??throw new InvalidOperationException("该版本尚无可校验的安装包。");
@@ -137,7 +155,7 @@ namespace CadPlugins.LandscapeCad
                         await CopyVerified(input,output,asset,progress,timeout.Token).ConfigureAwait(false);
                 }
                 token.ThrowIfCancellationRequested();
-                File.WriteAllText(path+".part:Zone.Identifier","[ZoneTransfer]\r\nZoneId=3\r\n",Encoding.ASCII);
+                MarkDownloaded(path+".part");
                 File.Move(path+".part",path);
                 progress(100);
                 return path;
