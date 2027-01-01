@@ -1,6 +1,6 @@
 using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace CadPlugins.LandscapeCad
@@ -12,6 +12,21 @@ namespace CadPlugins.LandscapeCad
             Accent=Color.FromArgb(217,240,236), Paper=Color.FromArgb(245,248,249);
         protected readonly Label hint=Caption("",Muted);
         private readonly Button[] tabs;
+        private readonly Bitmap[] tabIcons;
+        private readonly Icon windowIcon;
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr handle);
+
+        private static Icon CreateWindowIcon(ProjectIcon kind)
+        {
+            using(var bitmap=ProjectIcons.Draw(kind,32))
+            {
+                var handle=bitmap.GetHicon();
+                try { return (Icon)Icon.FromHandle(handle).Clone(); }
+                finally { DestroyIcon(handle); }
+            }
+        }
         private readonly Control[] pages;
         protected readonly Font bold;
         private readonly Font title;
@@ -39,8 +54,11 @@ namespace CadPlugins.LandscapeCad
             return panel;
         }
 
-        protected SettingsWindow(string caption,int pageCount)
+        protected SettingsWindow(string caption,int pageCount,ProjectIcon icon)
         {
+            windowIcon=CreateWindowIcon(icon);
+            Icon=windowIcon;
+            tabIcons=new Bitmap[pageCount];
             tabs=new Button[pageCount];pages=new Control[pageCount];
             Text=caption;Font=new Font("Microsoft YaHei UI",9);bold=new Font(Font,FontStyle.Bold);
             title=new Font(Font.FontFamily,13,FontStyle.Bold);
@@ -76,17 +94,17 @@ namespace CadPlugins.LandscapeCad
             ResumeLayout(true);
         }
 
-        protected void AddPage(int index,string id,string name,Control body,Control status=null)
+        protected void AddPage(int index,ProjectIcon icon,string name,Control body,Control status=null)
         {
             var button=tabs[index]=ActionButton(name);
-            button.Name="Nav"+id;button.Dock=DockStyle.Fill;button.Margin=Padding.Empty;
+            button.Name="Nav"+icon;button.Dock=DockStyle.Fill;button.Margin=Padding.Empty;
             button.FlatAppearance.BorderSize=0;button.FlatAppearance.MouseOverBackColor=Accent;
-            button.TextAlign=ContentAlignment.MiddleLeft;button.Padding=new Padding(45,0,0,0);
-            button.Paint+=(s,e)=>PaintTab(e.Graphics,button,index);
+            button.TextAlign=ContentAlignment.MiddleLeft;button.Padding=new Padding(48,0,0,0);
+            button.Paint+=(s,e)=>PaintTab(e.Graphics,button,index,icon);
             button.Click+=(s,e)=>SwitchPage(index);
             nav.Controls.Add(button,0,index+1);
             var page=LayoutFor(new[]{0},58,0);
-            pages[index]=page;page.Name=id+"Page";page.Visible=false;
+            pages[index]=page;page.Name=icon+"Page";page.Visible=false;
             var header=LayoutFor(new[]{0,-1},0);
             var label=Heading(name);label.Font=title;
             header.Controls.Add(label);
@@ -117,46 +135,30 @@ namespace CadPlugins.LandscapeCad
         {
         }
 
-        private void PaintTab(Graphics g,Button button,int index)
+        private void PaintTab(Graphics g,Button button,int index,ProjectIcon icon)
         {
-            var state=g.Save();
-            float unit=button.Height/42f;
-            g.ScaleTransform(unit,unit);
-            if(active==index)using(var brush=new SolidBrush(Teal))g.FillRectangle(brush,0,0,3,42);
-            g.TranslateTransform(19,12);
-            g.SmoothingMode=SmoothingMode.AntiAlias;
-            using(var pen=new Pen(button.ForeColor,1.5f){LineJoin=LineJoin.Round})
+            // Render once at the actual navigation row scale and reuse during hover and page changes.
+            float scale=button.Height/42f;
+            int size=Math.Max(1,(int)Math.Round(24*scale));
+            if(tabIcons[index]?.Width!=size)
             {
-                if(button.Name=="NavPaper"){
-                    g.DrawRectangle(pen,2,1,14,16);
-                    g.DrawRectangle(pen,5,4,8,7);
-                    g.DrawLine(pen,8,14,13,14);
-                }else if(button.Name=="NavLabels"){
-                    g.DrawEllipse(pen,8,1,9,9);g.DrawLine(pen,8,5.5f,17,5.5f);
-                    g.DrawLines(pen,new[]{new Point(1,16),new Point(6,6),new Point(8,6)});
-                    g.DrawLine(pen,9,15,17,15);
-                }else if(button.Name=="NavIme"){
-                    g.DrawRectangle(pen,2,4,14,9);g.DrawLine(pen,9,1,9,17);
-                }else if(button.Name=="NavEditing"){
-                    g.DrawLines(pen,new[]{new Point(2,6),new Point(2,3),new Point(16,3),new Point(16,6)});
-                    g.DrawLine(pen,9,3,9,16);g.DrawLine(pen,5,16,13,16);
-                }else if(button.Name=="NavShortcuts"){
-                    g.DrawRectangle(pen,1,3,17,12);
-                    for(int x=4;x<=16;x+=3){g.DrawLine(pen,x,6,x+1,6);g.DrawLine(pen,x,9,x+1,9);}
-                    g.DrawLine(pen,6,12,13,12);
-                }else{
-                    g.DrawArc(pen,2,2,14,14,-130,336);
-                    g.DrawLines(pen,new[]{new Point(4,1),new Point(4,5),new Point(8,5)});
-                    g.DrawLines(pen,new[]{new Point(9,6),new Point(9,10),new Point(12,11)});
-                }
+                var previous=tabIcons[index];
+                tabIcons[index]=ProjectIcons.Draw(icon,size);
+                previous?.Dispose();
             }
-            g.Restore(state);
+            if(active==index)
+                using(var brush=new SolidBrush(Teal))g.FillRectangle(brush,0,0,3*scale,button.Height);
+            g.DrawImageUnscaled(tabIcons[index],(int)Math.Round(16*scale),(button.Height-size)/2);
         }
 
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
-            if(disposing){bold?.Dispose();title?.Dispose();}
+            if(disposing){
+                if(tabIcons!=null)foreach(var icon in tabIcons)icon?.Dispose();
+                windowIcon?.Dispose();
+                bold?.Dispose();title?.Dispose();
+            }
         }
     }
 }

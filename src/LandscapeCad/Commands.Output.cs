@@ -345,7 +345,7 @@ namespace CadPlugins.LandscapeCad
                 {
                     var records = TableRecords(survey, item);
                     if (records.Count == 0) throw new InvalidOperationException("清单范围内没有已登记对象。");
-                    var layer = Drawing.Layer(db, tx, category == "Paving" ? "铺装-材料表" : "绿化-苗木表", 0xFFFFFF);
+                    var layer = Drawing.ZeroLayer(db, tx);
                     var table = new Table { TableStyle = db.Tablestyle, Position = position };
                     Drawing.Append(model, tx, table, layer);
                     WriteTable(table, item, records, settings, TableTextStyle(db, tx, settings), precision);

@@ -180,7 +180,7 @@ namespace CadPlugins.LandscapeCad
                     var scale = AskNumber(ed, "目标图的插入倍数（源单位不明时请确认）",
                         units > 0 ? units / settings.MillimetersPerUnit : 1);
                     var model = Drawing.Model(db, tx);
-                    var layer = Drawing.Layer(db, tx, "图库-图块", 0xFFFFFF);
+                    var layer = Drawing.ZeroLayer(db, tx);
                     var map = new IdMapping();
                     source.WblockCloneObjects(new ObjectIdCollection(new[] { sourceId }), db.BlockTableId,
                         map, DuplicateRecordCloning.MangleName, false);

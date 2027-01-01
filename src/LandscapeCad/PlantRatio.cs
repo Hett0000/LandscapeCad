@@ -122,7 +122,7 @@ namespace CadPlugins.LandscapeCad
                 }
                 var position = Point(ed, "点取乔灌木占比计算表左上角：");
                 var table = new Table { Position = position, TableStyle = db.Tablestyle };
-                Drawing.Append(model, tx, table, Drawing.Layer(db, tx, "绿化-苗木表", 0xFFFFFF));
+                Drawing.Append(model, tx, table, Drawing.ZeroLayer(db, tx));
                 var h = settings.ModelTableHeight;
                 table.SetSize(6, 3);
                 table.SetRowHeight(h * 2.2);

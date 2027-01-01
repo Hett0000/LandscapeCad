@@ -109,7 +109,7 @@ namespace CadPlugins.LandscapeCad
                 if(id.IsNull)
                 {
                     table=new Table{TableStyle=db.Tablestyle,Position=position};
-                    Drawing.Append(space,tx,table,Drawing.Layer(db,tx,"铺装-材料表",0xFFFFFF));
+                    Drawing.Append(space,tx,table,Drawing.ZeroLayer(db, tx));
                 }
                 else
                 {

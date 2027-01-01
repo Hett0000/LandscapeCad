@@ -36,7 +36,7 @@ namespace CadPlugins.LandscapeCad
             }
         }
 
-        internal SystemSettingsForm(UserPreferences settings,Action<UserPreferences> save):base("系统设置",4)
+        internal SystemSettingsForm(UserPreferences settings,Action<UserPreferences> save):base("系统设置",4,ProjectIcon.SystemSettings)
         {
             original=settings;this.save=save;
             ime=ImeRuntime.TryReport();
@@ -46,10 +46,10 @@ namespace CadPlugins.LandscapeCad
                 if(settings.Shortcuts!=null && settings.Shortcuts.TryGetValue(item.Command,out var key)) edits[item.Command]=key;
 
             ((Button)AcceptButton).Click+=(s,e)=>Finish();
-            AddPage(0,"Editing","文字编辑",EditingPage());
-            AddPage(1,"Shortcuts","快捷键设置",ShortcutsPage(),summary);
-            AddPage(2,"Ime","输入法",ImePage());
-            AddPage(3,"Updates","版本与更新",UpdatesPage());
+            AddPage(0,ProjectIcon.Editing,"文字编辑",EditingPage());
+            AddPage(1,ProjectIcon.Shortcuts,"快捷键设置",ShortcutsPage(),summary);
+            AddPage(2,ProjectIcon.Ime,"输入法",ImePage());
+            AddPage(3,ProjectIcon.Updates,"版本与更新",UpdatesPage());
             Ready();
         }
 

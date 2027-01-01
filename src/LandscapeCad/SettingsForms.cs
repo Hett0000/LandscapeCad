@@ -9,7 +9,7 @@ namespace CadPlugins.LandscapeCad
 {
     internal sealed class SettingsForm : SettingsWindow
     {
-        private SettingsForm():base("绘图设置",2)
+        private SettingsForm():base("绘图设置",2,ProjectIcon.DrawingSettings)
         {
             ClientSize=new Size(886,576);
             MinimumSize=new Size(822,602);
@@ -283,7 +283,7 @@ namespace CadPlugins.LandscapeCad
             repair.Name="RepairTextStyles";repair.DialogResult=DialogResult.Yes;
             actions.Controls.Add(manage,1,0);actions.Controls.Add(repair,2,0);
             paper.Controls.Add(actions);
-            form.AddPage(0,"Paper","图纸与文字",paper);
+            form.AddPage(0,ProjectIcon.Paper,"图纸与文字",paper);
 
             // Use the same column tracks for every label, editor and colour sample.
             var labels=LayoutFor(new[]{116,0,28,116,0},34,30,30,30,30,30,30,36,30,30,30,0);
@@ -341,7 +341,7 @@ namespace CadPlugins.LandscapeCad
             preview.Dock=DockStyle.Fill;
             preview.Name="DrawingPreview";preview.Margin=new Padding(3,8,3,0);
             Place(preview,0,11,5);
-            form.AddPage(1,"Labels","标注与线型",labels,sample);
+            form.AddPage(1,ProjectIcon.Labels,"标注与线型",labels,sample);
             form.Ready();
             preview.Paint += (s,e) =>
             {

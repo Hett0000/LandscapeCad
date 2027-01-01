@@ -180,6 +180,8 @@ namespace CadPlugins.LandscapeCadProbe
                 Point3d pos=new Point3d(50,100,0);
                 using(var tx=db.TransactionManager.StartTransaction()){
                     var pages=SheetDirectory.Put(db,tx,data,pos);
+                    Check(pages.All(p=>p.LayerId==db.LayerZero) &&
+                        !((LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead)).Has("-0LS 出图-目录"),"directory on layer zero");
                     first=pages[0].ObjectId;second=pages[1].ObjectId;
                     var styles=(TextStyleTable)tx.GetObject(db.TextStyleTableId,OpenMode.ForWrite);
                     var font=new TextStyleTableRecord{Name="LS_TEST_DIRECTORY",FileName="simplex.shx"};
@@ -336,6 +338,40 @@ namespace CadPlugins.LandscapeCadProbe
                 }
             }
         }
+        static void CheckLayerUpgrade(Database db)
+        {
+            using(var tx=db.TransactionManager.StartTransaction()){
+                var defaults=LayerMapping.Defaults(151);
+                var old=defaults.Copy("旧模板");
+                foreach(var row in old.Rows)row.Target="-0LS "+row.Role;
+                void Insert(int i,string role)=>old.Rows.Insert(i,new LayerBinding{Role=role,Target="OLD_"+i,Color=-107});
+                Insert(14,"绿化-苗木表");Insert(15,"图库-图块");Insert(20,"铺装-材料表");Insert(23,"出图-目录");
+                old.Rows[0].Target="MY_TREE";
+                old.Rows[22].Target="MY_SYMBOL";
+                Drawing.Write((DBDictionary)tx.GetObject(db.NamedObjectsDictionaryId,OpenMode.ForRead),
+                    "LANDSCAPECAD_LAYERS_V1",new LayerProfiles{Templates={old}},tx);
+                Check(LayerMapping.Name(db,tx,LayerMapping.Index)=="DIM_IDEN" &&
+                    LayerMapping.Name(db,tx,LayerMapping.Symbol)=="MY_SYMBOL","legacy defaults before opening manager");
+                var data=LayerMapping.Load(db,tx);
+                var profile=data.Templates.Single();
+                Check(profile.Rows.Count==24 && profile.Rows[0].Target=="MY_TREE" &&
+                    profile.Rows.All(r=>!r.Target.StartsWith("OLD_")),"retired roles removed");
+                profile.Rows.Single(r=>r.Role==LayerMapping.Index).Target="-0LS 出图-索引";
+                LayerMapping.Apply(db,tx,data);
+                var layers=(LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead);
+                Check(LayerMapping.Name(db,tx,LayerMapping.Index)=="-0LS 出图-索引" && layers.Has("MY_SYMBOL") &&
+                    !new[]{14,15,20,23}.Any(i=>layers.Has("OLD_"+i)) && Drawing.ZeroLayer(db,tx)==db.LayerZero,
+                    "explicit layer targets retained after apply");
+                var early=old.Copy("早期模板");
+                early.Rows.RemoveAll(r=>r.Role.StartsWith("出图-") || r.Role==GridDrawing.Minor ||
+                    r.Role==GridDrawing.Major || r.Role==GridDrawing.Labels);
+                LayerMapping.Upgrade(early,defaults);
+                Check(early.Rows.Count==24 && early.Rows.Single(r=>r.Role==LayerMapping.Symbol).Target=="DIM_SYMB" &&
+                    early.Rows[0].Target=="MY_TREE","pre-grid template upgrade");
+                tx.Abort();
+            }
+        }
+
         [CommandMethod("LS_INDEX_STYLE_TEST")]
         public void IndexStyle()
         {
@@ -357,6 +393,7 @@ namespace CadPlugins.LandscapeCadProbe
                     }
                 }
                 CheckTextStyles(db);
+                CheckLayerUpgrade(db);
                 using(var view=new ViewTableRecord{Target=new Point3d(10,24,0),CenterPoint=new Point2d(70,20),
                     Width=100,Height=60,ViewDirection=Vector3d.ZAxis,ViewTwist=Math.PI*.5}){
                     var bounds=new LabelGripAlignment.ViewBounds(view);
@@ -398,7 +435,8 @@ namespace CadPlugins.LandscapeCadProbe
                     var extended=Parts(IndexSymbol.Put(db,tx,longCode,at)).OfType<MText>().ElementAt(1);
                     Check(clipped.ActualWidth<=7*1.58+.01&&extended.ActualWidth>7*2&&extended.TextHeight>clipped.TextHeight,
                         "long sheet number fit and overflow");
-                    Check(detail.LayerId==point.LayerId&&detail.Layer=="-0LS 出图-索引"&&ring.ConstantWidth==.5&&
+                    Check(detail.LayerId==point.LayerId&&detail.Layer=="DIM_IDEN"&&ring.ConstantWidth==.5&&
+                        ((LayerTableRecord)tx.GetObject(detail.LayerId,OpenMode.ForRead)).Color.ColorIndex==3&&
                         ring.GetPoint2dAt(0).X==-7&&parts.All(e=>e.ColorIndex==(e is MText?7:3))&&
                         !((LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead)).Has("-0LS 出图-符号"),"detail shared layer and colour");
                     var fonts=parts.OfType<MText>().Select(m=>(TextStyleTableRecord)tx.GetObject(m.TextStyleId,OpenMode.ForRead)).ToArray();
@@ -422,6 +460,8 @@ namespace CadPlugins.LandscapeCadProbe
                     var first=new IndexSymbol.Preview(db,tx,section,at);
                     Check(first.Update(at+Vector3d.XAxis*60)&&section.Point(2).Y>0,"section preview");
                     var sec=IndexSymbol.Put(db,tx,section,at);
+                    Check(sec.Layer=="DIM_SYMB"&&((LayerTableRecord)tx.GetObject(sec.LayerId,OpenMode.ForRead)).Color.ColorIndex==3,
+                        "Tianzheng section layer");
                     parts=Parts(sec);
                     var legs=parts.OfType<Polyline>().ToArray();
                     Check(legs.Length==2&&legs.All(p=>p.ConstantWidth==.5&&p.ColorIndex==3&&p.Length==16)&&

@@ -263,7 +263,7 @@ namespace CadPlugins.LandscapeCad
                     continue;
                 }
                 var table=new Table{TableStyle=db.Tablestyle,Position=pos};
-                Drawing.Append(space,tx,table,Drawing.Layer(db,tx,"出图-目录",0xffffff));
+                Drawing.Append(space,tx,table,Drawing.ZeroLayer(db, tx));
                 table.SetSize(page.Count+1,6);table.IsTitleSuppressed=false;table.IsHeaderSuppressed=false;
                 table.HorizontalCellMargin=u*.6;table.VerticalCellMargin=u*.25;
                 void Cell(int row,int col,string value,double h){

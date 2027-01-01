@@ -1575,6 +1575,8 @@ namespace CadPlugins.LandscapeCadProbe
                         project.GroundAreaPrecision==3 && project.PavingEdgeScale==2.4,"settings survive style refresh");
                 }
                 Log("PASS drawing settings tabs and style repair return");
+                TestSettingsIcons();
+                Log("PASS settings icons");
                 TestAttributeSettings(db);
                 TestUpdates();
                 Log("PASS update checks, package integrity and settings");
@@ -1773,6 +1775,34 @@ namespace CadPlugins.LandscapeCadProbe
                 Assert(success==(data=="abc"),"verify "+data);
             }
             Assert(LinePattern.BuiltIns().All(p=>p.Strokes.Length>0&&p.Aspect>0),"built-in pattern fallback");
+        }
+
+        static void TestSettingsIcons()
+        {
+            var icons=new[]{ProjectIcon.SystemSettings,ProjectIcon.DrawingSettings,ProjectIcon.Editing,
+                ProjectIcon.Shortcuts,ProjectIcon.Ime,ProjectIcon.Updates,ProjectIcon.Paper,ProjectIcon.Labels};
+            int[] sizes={14,16,24,32,48};
+            using(var sheet=new System.Drawing.Bitmap(64*icons.Length,64*sizes.Length))
+            using(var g=System.Drawing.Graphics.FromImage(sheet)){
+                g.Clear(System.Drawing.Color.WhiteSmoke);
+                for(int i=0;i<icons.Length;i++)
+                    for(int j=0;j<sizes.Length;j++){
+                        int size=sizes[j],last=size-1;
+                        using(var image=ProjectIcons.Draw(icons[i],size)){
+                            int colored=0;
+                            for(int y=0;y<size;y++)
+                                for(int x=0;x<size;x++){
+                                    var pixel=image.GetPixel(x,y);
+                                    if((x==0 || x==last) && (y==0 || y==last))
+                                        Assert(pixel.A<16,icons[i]+" transparent corners at "+size);
+                                    if(pixel.A>180 && pixel.GetSaturation()>.3f)colored++;
+                                }
+                            Assert(colored>size*size/5,icons[i]+" color at "+size);
+                            g.DrawImageUnscaled(image,i*64+(64-size)/2,j*64+(64-size)/2);
+                        }
+                    }
+                sheet.Save("settings-icons.png",System.Drawing.Imaging.ImageFormat.Png);
+            }
         }
 
         static void TestAttributeSettings(Database db)

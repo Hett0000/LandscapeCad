@@ -279,7 +279,7 @@ namespace CadPlugins.LandscapeCad
         internal static ObjectId Layer(Database db, Transaction tx, string suffix, int rgb)
         {
             var binding=LayerMapping.Get(db,tx,suffix);
-            var name=binding?.Target??"-0LS "+suffix;
+            var name=binding?.Target??LayerMapping.DefaultName(suffix);
             var table = (LayerTable)tx.GetObject(db.LayerTableId, OpenMode.ForRead);
             if (!table.Has(name))
             {
@@ -287,7 +287,9 @@ namespace CadPlugins.LandscapeCad
                 var layer = new LayerTableRecord
                 {
                     Name = name,
-                    Color = suffix.StartsWith("出图-") ? Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci,7) : Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb),
+                    Color = suffix==LayerMapping.Index || suffix==LayerMapping.Symbol
+                        ? Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci,3)
+                        : Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb),
                     IsPlottable = suffix != "绿化-临时闭合边界"
                 };
                 var id = table.Add(layer);
@@ -295,7 +297,15 @@ namespace CadPlugins.LandscapeCad
                 if(binding!=null) LayerMapping.SetStyle(db,tx,layer,binding);
                 return id;
             }
-            var existing = (LayerTableRecord)tx.GetObject(table[name], OpenMode.ForRead);
+            return AvailableLayer(tx,table[name],suffix);
+        }
+
+        internal static ObjectId ZeroLayer(Database db,Transaction tx)=>AvailableLayer(tx,db.LayerZero,null);
+
+        private static ObjectId AvailableLayer(Transaction tx,ObjectId id,string suffix)
+        {
+            var existing = (LayerTableRecord)tx.GetObject(id, OpenMode.ForRead);
+            var name=existing.Name;
             if (existing.IsDependent || existing.IsLocked || existing.IsOff || existing.IsFrozen)
                 throw new InvalidOperationException("目标图层已锁定、关闭或冻结：" + name);
             if (suffix == "绿化-临时闭合边界" && existing.IsPlottable)

@@ -41,7 +41,7 @@ if($IndexStyleOnly){
 }
 if($ProjectSelectionOnly){$suites=@('ProjectSelection')}
 if($LayerControlOnly){$suites=@('LayerControl')}
-if($DirectoryEditOnly){$suites=@('DirectoryEdit')}
+if($DirectoryEditOnly){$suites=if($IndexStyleOnly){$suites+'DirectoryEdit'}else{'DirectoryEdit'}}
 if($PrintRefreshOnly){$suites=@('PrintRefresh')}
 if($IndexEditorOnly){$suites=@('IndexStyle','LayoutMaterial','BlockText')}
 if($GuideAlignmentOnly){$suites=@('GuideAlignment','IndexStyle','LayoutMaterial')}
@@ -78,8 +78,8 @@ foreach($year in $bands.Keys){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check for $year"}
                 }
             }
-            if($DirectoryEditOnly){
-                foreach($check in 'directory cell copy','directory partial copy','directory preserves format','directory pagination','directory DWG reopen'){
+            if($suite -eq 'DirectoryEdit'){
+                foreach($check in 'directory on layer zero','directory cell copy','directory partial copy','directory preserves format','directory pagination','directory DWG reopen'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check for $year"}
                 }
             }
@@ -98,7 +98,7 @@ foreach($year in $bands.Keys){
             if(($AttributeHolesOnly -or $AttributeSidebarOnly -or $BlockTextOnly) -and $suite -in 'AttributeHoles','AttributeSidebar','BlockText' -and $year -eq '2023'){$settingsProbe=$run}
             if($BlockTextOnly -and !(Select-String -LiteralPath "$run/report.txt" -SimpleMatch 'PASS shared block text' -Quiet)){throw "Missing block text checks $year"}
             if($suite -eq 'AttributeSidebar'){
-                foreach($check in 'attribute and sidebar','IME settings','drawing settings tabs and style repair return'){
+                foreach($check in 'attribute and sidebar','IME settings','drawing settings tabs and style repair return','settings icons'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check $year"}
                 }
             }
@@ -126,7 +126,7 @@ foreach($year in $bands.Keys){
                     'repair in place and preserve unselected style','style rollback','TCH styles survive DWG reopen','index uses separate Tianzheng note and number styles'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing style test $check for $year"}
                 }
-                foreach($check in 'index dot','elevation cap','section preview','visible third point','offscreen guide suppressed','dialog 3 edit'){
+                foreach($check in 'index dot','elevation cap','section preview','visible third point','offscreen guide suppressed','dialog 3 edit','Tianzheng section layer','retired roles removed'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check for $year"}
                 }
             }

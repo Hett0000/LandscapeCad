@@ -253,7 +253,7 @@ namespace CadPlugins.LandscapeCad
                         if (position.HasValue)
                         {
                             var table = new Table { Position = position.Value, TableStyle = db.Tablestyle };
-                            Drawing.Append(model, tx, table, Drawing.Layer(db, tx, "绿化-苗木表", 0xFFFFFF));
+                            Drawing.Append(model, tx, table, Drawing.ZeroLayer(db, tx));
                             WriteGroundReport(db, tx, table, current, GroundAmounts(db, tx, current, out var lengths), lengths);
                         }
                         else if (action == "更新苗木表" || action == "更新苗木表属性")

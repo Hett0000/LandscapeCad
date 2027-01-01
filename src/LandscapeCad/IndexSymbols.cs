@@ -344,14 +344,13 @@ namespace CadPlugins.LandscapeCad
             var def=new BlockTableRecord{Name="*U"};bt.Add(def);tx.AddNewlyCreatedDBObject(def,true);
             foreach(var entity in Geometry(db,tx,data)){def.AppendEntity(entity);tx.AddNewlyCreatedDBObject(entity,true);}
             var block=original;
-            var layer=Drawing.Layer(db,tx,data.Kind==3?"出图-符号":"出图-索引",0x00ff00);
             if(block==null){
+                var layer=Drawing.Layer(db,tx,data.Kind==3?LayerMapping.Symbol:LayerMapping.Index,0x00ff00);
                 block=new BlockReference(at,def.ObjectId);
                 var space=(BlockTableRecord)tx.GetObject(db.CurrentSpaceId,OpenMode.ForWrite);
                 Drawing.Append(space,tx,block,layer);
             }
-            else{if(!block.IsWriteEnabled)block.UpgradeOpen();block.BlockTableRecord=def.ObjectId;block.Position=at;
-                if(data.Kind==1||data.Kind==2)block.LayerId=layer;}
+            else{if(!block.IsWriteEnabled)block.UpgradeOpen();block.BlockTableRecord=def.ObjectId;block.Position=at;}
             block.ColorIndex=3;
             SheetRecords.Save(block,tx,SheetRecords.Index,data);
             return block;

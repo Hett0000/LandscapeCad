@@ -196,7 +196,7 @@ namespace CadPlugins.LandscapeCad
                 var spec = CollectSchedule(db, tx, model, settings, selected, scope, category);
                 if (string.IsNullOrEmpty(settings.ProjectId)) Drawing.SaveSettings(db, tx, settings);
                 var table = new Table { TableStyle = db.Tablestyle, Position = position };
-                Drawing.Append(model, tx, table, Drawing.Layer(db, tx, "绿化-苗木表", 0xFFFFFF));
+                Drawing.Append(model, tx, table, Drawing.ZeroLayer(db, tx));
                 WritePointSchedule(table, spec.PointSchedule, settings, TableTextStyle(db, tx, settings));
                 Drawing.SaveItem(table, spec, tx, settings);
                 tx.Commit();
