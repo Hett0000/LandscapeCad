@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<MenuGroup xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" Name="ATTRIBUTEINPLACEEDITOR" DisplayName="Attribute In-Place Editor">
+  <MacroGroup Name="ATTRIBUTEINPLACEEDITORMacros">
+    <MenuMacro UID="AIP_MM_EDIT">
+      <Macro type="Any">
+        <Revision MajorVersion="19" MinorVersion="1" UserVersion="0"/>
+        <ModifiedRev MajorVersion="19" MinorVersion="1" UserVersion="0"/>
+        <Name>属性块原位编辑</Name>
+        <Command>^C^C_AIPEDIT</Command>
+        <HelpString>双击属性文字时使用原位文字编辑器</HelpString>
+        <CLICommand>AIPEDIT</CLICommand>
+      </Macro>
+    </MenuMacro>
+  </MacroGroup>
+</MenuGroup>

@@ -1,0 +1,51 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LandscapeCad", "src\LandscapeCad\LandscapeCad.csproj", "{9C81321B-1EBB-485F-B7C0-5D358F8ADF00}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "H2Slope", "src\H2C\H2Slope\H2Slope.csproj", "{9C81321B-1EBB-485F-B7C0-5D358F8ADF01}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "CadAutoIME", "src\H2C\CadAutoIME\CadAutoIME.csproj", "{9C81321B-1EBB-485F-B7C0-5D358F8ADF02}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "LandscapeCadProbe", "tests\LandscapeCadProbe\LandscapeCadProbe.csproj", "{9C81321B-1EBB-485F-B7C0-5D358F8ADF03}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "H2C development", "H2C development", "{7E49BE86-6911-4C12-AEF9-CC39ACB53322}"
+	ProjectSection(SolutionItems) = preProject
+		docs\H2C\README.md = docs\H2C\README.md
+		tools\Build-LandscapeCad.ps1 = tools\Build-LandscapeCad.ps1
+		tools\Test-H2cModules.ps1 = tools\Test-H2cModules.ps1
+		tools\Test-LandscapeCad.ps1 = tools\Test-LandscapeCad.ps1
+		src\H2C\AutoCAD.props = src\H2C\AutoCAD.props
+		tests\H2C\QuickBlock\smoke.lsp = tests\H2C\QuickBlock\smoke.lsp
+		tests\H2C\QuickLayer\smoke.lsp = tests\H2C\QuickLayer\smoke.lsp
+		tests\H2C\H2Slope\Smoke.cs = tests\H2C\H2Slope\Smoke.cs
+		tests\H2C\CadAutoIME\HostRuntimeChecks.cs = tests\H2C\CadAutoIME\HostRuntimeChecks.cs
+		tests\H2C\CadAutoIME\HostTests.cs = tests\H2C\CadAutoIME\HostTests.cs
+		tests\H2C\CadAutoIME\LanguageTests.cs = tests\H2C\CadAutoIME\LanguageTests.cs
+		tests\H2C\CadAutoIME\PolicyTests.cs = tests\H2C\CadAutoIME\PolicyTests.cs
+		tests\H2C\CadAutoIME\TangentTests.cs = tests\H2C\CadAutoIME\TangentTests.cs
+	EndProjectSection
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF00}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF00}.Debug|x64.Build.0 = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF00}.Release|x64.ActiveCfg = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF00}.Release|x64.Build.0 = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF01}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF01}.Debug|x64.Build.0 = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF01}.Release|x64.ActiveCfg = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF01}.Release|x64.Build.0 = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF02}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF02}.Debug|x64.Build.0 = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF02}.Release|x64.ActiveCfg = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF02}.Release|x64.Build.0 = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF03}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF03}.Debug|x64.Build.0 = Debug|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF03}.Release|x64.ActiveCfg = Release|Any CPU
+		{9C81321B-1EBB-485F-B7C0-5D358F8ADF03}.Release|x64.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

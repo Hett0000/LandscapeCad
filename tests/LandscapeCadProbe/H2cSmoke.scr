@@ -1,0 +1,93 @@
+_.FILEDIA
+0
+(command "_.NETLOAD" (strcat (getvar "DWGPREFIX") "LandscapeCad.dll"))
+LANDCAD_HOSTINFO
+(setq lsht:ime-before (getcname "IMEON"))
+(progn (setq lsht:dir (strcat (getvar "DWGPREFIX") "H2C/")) (if (not lsht:ready) (load (strcat lsht:dir "tools.lsp"))) (lsht:run "H2CKEY"))
+V
+X
+(if (and lsht:complete (= 6 (length h2c:*modules*)) (equal lsht:ime-before (getcname "IMEON"))) (prompt "\nH2C_PASS modules\n"))
+(progn (setq lsht:line (entmakex '((0 . "LINE") (8 . "0") (10 10.0 20.0 0.0) (11 30.0 40.0 0.0)))) (princ))
+(if (= "0" (car (h2c-qlay:layer-result (list lsht:line '(10.0 20.0 0.0))))) (prompt "\nH2C_PASS layer\n"))
+(if (and (getcname "QQ") (getcname "QLAY") (getcname "LANDCAD_LAYERCONTROL") (h2c:validate-alias (h2c:module-by-id "quick-block") "QQ")) (prompt "\nH2C_PASS layercontrol\n"))
+_.ZOOM
+_E
+QQ
+20,30
+L
+(if (/= 0 (logand 4 (cdr (assoc 70 (tblsearch "LAYER" "0"))))) (prompt "\nH2C_PASS lock\n"))
+_.U
+(if (= 0 (logand 4 (cdr (assoc 70 (tblsearch "LAYER" "0"))))) (prompt "\nH2C_PASS undo\n"))
+(progn (sssetfirst nil (ssadd lsht:line)) (princ))
+(lsht:run "BB")
+(if (and (= "INSERT" (cdr (assoc 0 (entget (entlast))))) (equal '(20.0 30.0 0.0) (cdr (assoc 10 (entget (entlast)))) 1e-6)) (prompt "\nH2C_PASS block\n"))
+LANDCAD_SVGIMPORT
+sample 33.svg
+35,45
+(if (and (= "SAMPLE 33" (strcase (cdr (assoc 2 (entget (entlast)))))) (equal '(35.0 45.0 0.0) (cdr (assoc 10 (entget (entlast)))) 1e-6)) (prompt "\nH2C_PASS svgpicker\n"))
+(lsht:run "SVGIMPORT")
+sample.svg
+20,30
+(if (and (h2c:known-command-p "IMPORTSVG") (= "SAMPLE" (strcase (cdr (assoc 2 (entget (entlast))))))) (prompt "\nH2C_PASS svg\n"))
+(lsht:run "H2SPCHECK")
+(lsht:run "H2SPCHECK")
+(if (vl-every 'h2c:known-command-p (h2c:field "commands" (h2c:module-by-id "h2-slope"))) (prompt "\nH2C_PASS slope\n"))
+(command "_.NETLOAD" (strcat (getvar "DWGPREFIX") "LandscapeCadProbe.dll"))
+LS_SLOPE_FORM_TEST
+(lsht:run "IMESTATUS")
+LS_IME_TEST
+; LAYER_CONTROL_CASES
+(foreach lay '("QQ_OUTER" "QQ_INNER" "QQ_DETAIL") (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord") (cons 2 lay) '(70 . 0) '(62 . 7) '(6 . "Continuous"))))
+(entmake '((0 . "BLOCK") (2 . "LS_QQ_LEAF") (70 . 0) (10 0.0 0.0 0.0)))
+(entmake '((0 . "LINE") (8 . "0") (10 0.0 0.0 0.0) (11 100.0 0.0 0.0)))
+(entmake '((0 . "LINE") (8 . "QQ_DETAIL") (10 0.0 40.0 0.0) (11 100.0 40.0 0.0)))
+(entmake '((0 . "ENDBLK")))
+(entmake '((0 . "BLOCK") (2 . "LS_QQ_PARENT") (70 . 0) (10 0.0 0.0 0.0)))
+(entmake '((0 . "INSERT") (2 . "LS_QQ_LEAF") (8 . "QQ_INNER") (10 20.0 10.0 0.0)))
+(entmake '((0 . "ENDBLK")))
+(entmake '((0 . "INSERT") (2 . "LS_QQ_PARENT") (8 . "QQ_OUTER") (10 1000.0 1000.0 0.0)))
+(defun lsht:locked (lay) (/= 0 (logand 4 (cdr (assoc 70 (tblsearch "LAYER" lay))))))
+_.ZOOM
+_W
+1000,990
+1140,1070
+QQ
+1070,1010
+L
+(if (and (lsht:locked "QQ_INNER") (not (vl-some 'lsht:locked '("0" "QQ_OUTER" "QQ_DETAIL")))) (prompt "\nH2C_PASS nested_zero\n"))
+_.U
+QQ
+1070,1050
+L
+(if (and (lsht:locked "QQ_DETAIL") (not (vl-some 'lsht:locked '("QQ_INNER" "QQ_OUTER" "0")))) (prompt "\nH2C_PASS nested_named\n"))
+_.U
+(if (not (vl-some 'lsht:locked '("0" "QQ_INNER" "QQ_OUTER" "QQ_DETAIL"))) (prompt "\nH2C_PASS nested_undo\n"))
+(if (= "QQ_INNER" (car (h2c-qlay:layer-result (nentselp '(1070.0 1010.0 0.0))))) (prompt "\nH2C_PASS inherited_lisp\n"))
+(entmake '((0 . "BLOCK") (2 . "LS_QQ_ZERO") (70 . 0) (10 0.0 0.0 0.0)))
+(entmake '((0 . "INSERT") (2 . "LS_QQ_LEAF") (8 . "0") (10 20.0 10.0 0.0)))
+(entmake '((0 . "ENDBLK")))
+(entmake '((0 . "INSERT") (2 . "LS_QQ_ZERO") (8 . "QQ_OUTER") (10 1000.0 1100.0 0.0)))
+(entmake '((0 . "INSERT") (2 . "LS_QQ_ZERO") (8 . "0") (10 1000.0 1200.0 0.0)))
+_.ZOOM
+_W
+960,970
+1160,1280
+QLAY
+1070,1110
+L
+(if (and (lsht:locked "QQ_OUTER") (not (vl-some 'lsht:locked '("0" "QQ_INNER" "QQ_DETAIL")))) (prompt "\nH2C_PASS outer_layer\n"))
+_.U
+QQ
+1070,1210
+L
+(if (and (lsht:locked "0") (not (vl-some 'lsht:locked '("QQ_INNER" "QQ_OUTER" "QQ_DETAIL")))) (prompt "\nH2C_PASS all_zero\n"))
+_.U
+LANDCAD_LAYERCONTROL
+1070,1010
+F
+(defun lsht:off (lay) (< (cdr (assoc 62 (tblsearch "LAYER" lay))) 0))
+(if (and (lsht:off "QQ_DETAIL") (not (vl-some 'lsht:off '("0" "QQ_INNER" "QQ_OUTER")))) (prompt "\nH2C_PASS inherited_isolate\n"))
+_.U
+LS_LAYER_TIMING
+_.QUIT
+_N

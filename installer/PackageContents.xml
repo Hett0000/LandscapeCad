@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ApplicationPackage SchemaVersion="1.0" AutodeskProduct="AutoCAD" ProductType="Application"
+    Name="LandscapeCad" AppVersion="@VERSION@" Description="景观施工图 · 绿化插件"
+    Author="LandscapeCad" ProductCode="{07A39E27-765B-4DCC-A71F-B1EC3E1E514E}"
+    UpgradeCode="{82BD3846-FD3A-4430-96D2-4F0EEB6EB30C}">
+  <CompanyDetails Name="LandscapeCad" />
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.0" SeriesMax="R24.3" />
+    <ComponentEntry AppName="LandscapeCad" Version="@VERSION@" AppType=".Net"
+        ModuleName="./Contents/Windows/LandscapeCad.dll" LoadOnAutoCADStartup="True">
+      <Commands GroupName="LandscapeCad">
+        <Command Global="LANDSCAPECAD" Local="LANDSCAPECAD" />
+        <Command Global="LANDCAD_HOSTINFO" Local="LANDCAD_HOSTINFO" />
+      </Commands>
+    </ComponentEntry>
+    <ComponentEntry AppName="LandscapeCad.AutoIME" Version="1.3.0" AppType=".Net" ModuleName="./Contents/Windows/H2C/CAD_AutoIME_2021-2024.dll" LoadOnAutoCADStartup="True" />
+    <ComponentEntry AppName="LandscapeCad.AttributeEditor" Version="@VERSION@" ModuleName="./Contents/Windows/AttributeInPlaceEditor.cuix" />
+  </Components>
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R23.1" SeriesMax="R23.1" />
+    <ComponentEntry AppName="LandscapeCad2020" Version="@VERSION@" AppType=".Net"
+        ModuleName="./Contents/R23/LandscapeCad.dll" LoadOnAutoCADStartup="True" />
+    <ComponentEntry AppName="LandscapeCad.AutoIME2020" Version="1.3.0" AppType=".Net" ModuleName="./Contents/R23/H2C/CAD_AutoIME_2020.dll" LoadOnAutoCADStartup="True" />
+    <ComponentEntry AppName="LandscapeCad.AttributeEditor2020" Version="@VERSION@" ModuleName="./Contents/Windows/AttributeInPlaceEditor.cuix" />
+  </Components>
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R25.1" />
+    <ComponentEntry AppName="LandscapeCad2025" Version="@VERSION@" AppType=".Net"
+        ModuleName="./Contents/R25/LandscapeCad.dll" LoadOnAutoCADStartup="True" />
+    <ComponentEntry AppName="LandscapeCad.AutoIME2025" Version="1.3.0" AppType=".Net" ModuleName="./Contents/R25/H2C/CAD_AutoIME_2025-2026.dll" LoadOnAutoCADStartup="True" />
+    <ComponentEntry AppName="LandscapeCad.AttributeEditor2025" Version="@VERSION@" ModuleName="./Contents/Windows/AttributeInPlaceEditor.cuix" />
+  </Components>
+</ApplicationPackage>

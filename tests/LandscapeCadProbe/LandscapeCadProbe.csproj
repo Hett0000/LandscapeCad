@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../src/Compatibility/CadTarget.props" />
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="WindowsBase" />
+    <ProjectReference Include="..\..\src\LandscapeCad\LandscapeCad.csproj" />
+    <Reference Include="accoremgd" HintPath="$(AutoCADInstallDir)\accoremgd.dll" Private="false" />
+    <Reference Include="acdbmgd" HintPath="$(AutoCADInstallDir)\acdbmgd.dll" Private="false" />
+    <Reference Include="acmgd" HintPath="$(AutoCADInstallDir)\acmgd.dll" Private="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<MenuPackageParts>
+  <PartData PartData_Name="/Header.cui" PartData_Modified="2026-09-03T00:00:00Z" />
+  <PartData PartData_Name="/MenuGroup.cui" PartData_Modified="2026-09-03T00:00:00Z" />
+  <PartData PartData_Name="/DoubleClickRoot.cui" PartData_Modified="2026-09-03T00:00:00Z" />
+  <PartData PartData_Name="/VirtualMNRRoot" PartData_Modified="2026-09-03T00:00:00Z" />
+  <PartData PartData_Name="/Menu_Package_Info.xml" PartData_Modified="2026-09-03T00:00:00Z" />
+</MenuPackageParts>

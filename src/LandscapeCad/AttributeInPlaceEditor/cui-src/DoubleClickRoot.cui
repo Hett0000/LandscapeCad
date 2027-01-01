@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<DoubleClickRoot xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <DoubleClickAction DxfName="ATTBLOCKREF" UID="AIP_DC_ATTBLOCKREF">
+    <ModifiedRev MajorVersion="19" MinorVersion="1" UserVersion="0"/>
+    <Name>属性块原位编辑</Name>
+    <MenuItem>
+      <MacroRef MenuMacroID="AIP_MM_EDIT"/>
+    </MenuItem>
+  </DoubleClickAction>
+  <DoubleClickAction DxfName="ATTDYNBLOCKREF" UID="AIP_DC_ATTDYNBLOCKREF">
+    <ModifiedRev MajorVersion="19" MinorVersion="1" UserVersion="0"/>
+    <Name>动态属性块原位编辑</Name>
+    <MenuItem>
+      <MacroRef MenuMacroID="AIP_MM_EDIT"/>
+    </MenuItem>
+  </DoubleClickAction>
+</DoubleClickRoot>

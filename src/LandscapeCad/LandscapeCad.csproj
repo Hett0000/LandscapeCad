@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../Compatibility/CadTarget.props" />
+  <PropertyGroup>
+    <Version>0.6.62</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="PDFsharp" Version="1.50.5147" />
+    <PackageReference Include="NetTopologySuite" Version="2.5.0" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.VisualBasic" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="accoremgd" HintPath="$(AutoCADInstallDir)\accoremgd.dll" Private="false" />
+    <Reference Include="acdbmgd" HintPath="$(AutoCADInstallDir)\acdbmgd.dll" Private="false" />
+    <Reference Include="acdbmgdbrep" HintPath="$(AutoCADInstallDir)\acdbmgdbrep.dll" Private="false" />
+    <Reference Include="acmgd" HintPath="$(AutoCADInstallDir)\acmgd.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="../../Data/Dwg/LinePattern/Standard/*.dwg" Link="Data/Dwg/LinePattern/Standard/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="H2C/*.lsp;H2C/SvgImport.dll" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Build the two tools independently. Their command classes are loaded only on demand. -->
+    <ProjectReference Include="../H2C/H2Slope/H2Slope.csproj;../H2C/CadAutoIME/CadAutoIME.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <Content Include="../H2C/H2Slope/bin/$(Configuration)$(CadSlot)/net48/H2Slope.dll"
+             Link="H2C/H2Slope.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../H2C/CadAutoIME/bin/$(Configuration)$(CadSlot)/net48/CadAutoIME.dll"
+             Link="H2C/CAD_AutoIME_2021-2024.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

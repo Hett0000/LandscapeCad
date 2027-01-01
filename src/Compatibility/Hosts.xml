@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Hosts>
+  <!-- Build means a compiler path exists. It does not certify a host. -->
+  <AutoCAD year="2020" release="23.1" runtimes="net48" build="net48"/>
+  <AutoCAD year="2021" release="24.0" runtimes="net48" build="net48"/>
+  <AutoCAD year="2022" release="24.1" runtimes="net48" build="net48"/>
+  <AutoCAD year="2023" release="24.2" runtimes="net48" build="net48"/>
+  <AutoCAD year="2024" release="24.3" runtimes="net48" build="net48"/>
+  <AutoCAD year="2025" release="25.0" runtimes="net8.0" build="net8.0"/>
+  <AutoCAD year="2026" release="25.1" runtimes="net8.0,net10.0" build="net8.0"/>
+  <!-- Explicit x64 native bindings carried over from H2Slope. Never match by folder name alone. -->
+  <Tangent name="T20 V9" major="24" sha256="69D55D44AEF2914EA7E359B190EC2CA88AA5DC883089C9A44B02A996FDA0CCF2"/>
+  <Tangent name="T30 V2" major="23" sha256="26F9A26A8848BE3DA1EC15A42CCA01A6721AD78CB7FC39610DE2FB53106AFFFC"/>
+  <Tangent name="T30 V2" major="24" sha256="B02EC5BF9820C3E4C62938761686C9FB37F933C964B089F73D880F739C323867"/>
+  <Tangent name="T30 V2" major="25" sha256="0962EC3691FE06AF4052A3B07796FCEB1FD385CF111E3786024A2980FEA5E936"/>
+</Hosts>

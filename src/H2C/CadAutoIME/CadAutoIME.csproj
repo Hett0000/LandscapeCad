@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../AutoCAD.props" />
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);ACAD2021_2024</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+  </ItemGroup>
+</Project>
