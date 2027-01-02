@@ -6,7 +6,7 @@ using System.Windows.Forms;
 
 namespace CadPlugins.LandscapeCad
 {
-    internal sealed class SystemSettingsForm : SettingsWindow
+    internal sealed partial class SystemSettingsForm : SettingsWindow
     {
         private readonly DataGridView grid=new DataGridView{Name="Commands"};
         private readonly TextBox search=new TextBox{Name="Search",Anchor=AnchorStyles.Left|AnchorStyles.Right};
@@ -36,7 +36,7 @@ namespace CadPlugins.LandscapeCad
             }
         }
 
-        internal SystemSettingsForm(UserPreferences settings,Action<UserPreferences> save):base("系统设置",4,ProjectIcon.SystemSettings)
+        internal SystemSettingsForm(UserPreferences settings,Action<UserPreferences> save):base("系统设置",5,ProjectIcon.SystemSettings)
         {
             original=settings;this.save=save;
             ime=ImeRuntime.TryReport();
@@ -49,8 +49,66 @@ namespace CadPlugins.LandscapeCad
             AddPage(0,ProjectIcon.Editing,"文字编辑",EditingPage());
             AddPage(1,ProjectIcon.Shortcuts,"快捷键设置",ShortcutsPage(),summary);
             AddPage(2,ProjectIcon.Ime,"输入法",ImePage());
-            AddPage(3,ProjectIcon.Updates,"版本与更新",UpdatesPage());
+            AddPage(3,ProjectIcon.Updates,"版本与更新",UpdatesPage(),ProjectLink("GitHub 发布页",PluginUpdates.Releases+"/latest"));
+            AddPage(4,ProjectIcon.About,"关于",AboutPage(),ProjectLink("GitHub 项目主页",PluginUpdates.Repository));
             Ready();
+        }
+
+        private Control AboutPage()
+        {
+            var page=LayoutFor(new[]{0},78,48,38,25,25,36,0);
+            page.Padding=new Padding(0,14,0,0);
+            var product=LayoutFor(new[]{80,0,-1},0);
+            product.BackColor=Paper;
+            product.Padding=new Padding(0,0,15,0);
+            var logo=new Panel{Dock=DockStyle.Fill,Margin=new Padding(12,10,6,10)};
+            logo.Paint+=(s,e)=>{
+                int size=Math.Min(logo.Width,logo.Height);
+                if(size<1)return;
+                using(var image=ProjectIcons.Draw(ProjectIcon.Landscape,size))
+                    e.Graphics.DrawImageUnscaled(image,(logo.Width-size)/2,(logo.Height-size)/2);
+            };
+            product.Controls.Add(logo);
+            var brand=LayoutFor(new[]{0},0,0);
+            brand.Padding=new Padding(0,12,0,12);
+            var name=Heading("LandscapeCad");
+            name.Font=title;
+            brand.Controls.Add(name);
+            brand.Controls.Add(Caption("景观施工图 CAD 插件",Muted));
+            product.Controls.Add(brand);
+            var version=Heading("v"+PluginUpdates.Current);
+            version.Name="AboutVersion";version.ForeColor=Teal;version.BackColor=Accent;
+            version.Padding=new Padding(11,5,11,5);
+            product.Controls.Add(version);
+            page.Controls.Add(product);
+
+            var details=LayoutFor(new[]{52,0,78,-1},0);
+            details.Padding=new Padding(0,0,15,0);
+            details.Controls.Add(Caption("作者",Muted));
+            details.Controls.Add(Heading("H2C"));
+            details.Controls.Add(Caption("适用环境",Muted));
+            details.Controls.Add(Caption("AutoCAD 2020–2026  ·  Windows x64",Ink));
+            details.Paint+=(s,e)=>{using(var pen=new Pen(Edge))e.Graphics.DrawLine(pen,0,details.Height-1,details.Width,details.Height-1);};
+            page.Controls.Add(details);
+            var license=Heading("开源协议  ·  MIT License");license.ForeColor=Teal;
+            page.Controls.Add(license);
+            page.Controls.Add(Caption("可以免费使用、修改和分发，也可用于商业项目。分发时请保留版权声明和许可声明。",Ink));
+            page.Controls.Add(Caption("软件按原样提供，不附带担保。第三方组件遵循各自的许可条款。",Muted));
+            var links=LayoutFor(new[]{-1,-1,0},0);
+            void AddLink(string title,string path){
+                var link=ProjectLink(title,PluginUpdates.Repository+path);
+                link.Anchor=AnchorStyles.Left;link.Margin=new Padding(3,0,25,0);
+                links.Controls.Add(link);
+            }
+            AddLink("查看 MIT 协议","/blob/main/LICENSE");
+            AddLink("第三方许可","/blob/main/THIRD_PARTY_NOTICES.md");
+            AddLink("反馈问题","/issues");
+            page.Controls.Add(links);
+            var credit=Caption("© 2026–2027 Hett0000 and LandscapeCad contributors",Muted);
+            credit.Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
+            credit.Margin=new Padding(3,0,0,10);
+            page.Controls.Add(credit);
+            return page;
         }
 
         protected override bool CanLeavePage()=>active!=1 || grid.EndEdit();
@@ -132,27 +190,6 @@ namespace CadPlugins.LandscapeCad
             copy.Controls.Add(Heading(text));copy.Controls.Add(Caption(description,Muted));
             row.Controls.Add(diagram);row.Controls.Add(copy);
             return row;
-        }
-
-        private Control UpdatesPage()
-        {
-            var page=LayoutFor(new[]{0},82,84,42,30,30,0);
-            page.Padding=new Padding(0,14,0,0);
-            var version=LayoutFor(new[]{0,-1},0);
-            version.BackColor=Paper;version.Padding=new Padding(12,0,12,0);
-            version.Margin=new Padding(3,0,3,12);
-            version.Controls.Add(Heading("当前版本     LandscapeCad  "+PluginUpdates.Current));
-            var check=ActionButton(UpdateNotice.Available?"发现新版":"检查更新",104);
-            check.Name="CheckNow";
-            check.Click+=(s,e)=>{using(var form=new UpdateForm())form.ShowDialog(this);};
-            version.Controls.Add(check);
-            page.Controls.Add(version);
-            page.Controls.Add(Option(checkUpdates,"每天首次启动 CAD 时检查一次，发现新版本后在命令行提示。"));
-            var info=Heading("更新与安装");info.ForeColor=Teal;
-            page.Controls.Add(info);
-            page.Controls.Add(Caption("更新来源    GitHub  /  Hett0000  /  LandscapeCad 正式版",Muted));
-            page.Controls.Add(Caption("下载并校验通过后将打开安装向导。请先保存图纸，退出 CAD 和天正再安装。",Muted));
-            return page;
         }
 
         private Control ShortcutsPage()

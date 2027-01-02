@@ -109,13 +109,12 @@ namespace CadPlugins.LandscapeCad
         }, false);
 
         [CommandMethod("LANDCAD_UPDATE", CommandFlags.Modal)]
-        public void UpdatePlugin()
-        {
-            using (var form = new UpdateForm()) CadApp.ShowModalDialog(form);
-        }
+        public void UpdatePlugin()=>ShowSystemSettings(true);
 
         [CommandMethod("LANDCAD_SYSTEM", CommandFlags.Modal)]
-        public void SystemSettings() => Run((doc, db, ed) =>
+        public void SystemSettings()=>ShowSystemSettings(false);
+
+        private void ShowSystemSettings(bool checkNow) => Run((doc, db, ed) =>
         {
             using (var form = SettingsForm.System(UserPreferences.Read(), next =>
             {
@@ -123,10 +122,14 @@ namespace CadPlugins.LandscapeCad
                 next.Save();
             }))
             {
-                if(CadApp.ShowModalDialog(form)==System.Windows.Forms.DialogResult.OK)
+                if(checkNow)form.OpenUpdates();
+                while(CadApp.ShowModalDialog(form)==System.Windows.Forms.DialogResult.OK)
                 {
+                    // Only hand off to Windows after the modal settings dialog has returned.
+                    if(!form.TryLaunchInstaller(PluginUpdates.Launch))continue;
                     var input=form.ImeChanges;
                     if(input.Length>0)doc.SendStringToExecute(input,true,false,false);
+                    break;
                 }
             }
         }, false);

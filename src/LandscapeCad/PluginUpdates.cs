@@ -16,7 +16,8 @@ namespace CadPlugins.LandscapeCad
 {
     internal static class PluginUpdates
     {
-        internal const string Releases="https://github.com/Hett0000/LandscapeCad/releases";
+        internal const string Repository="https://github.com/Hett0000/LandscapeCad";
+        internal const string Releases=Repository+"/releases";
         private const string Latest="https://api.github.com/repos/Hett0000/LandscapeCad/releases/latest";
         internal static readonly Version Current=Version.Parse(typeof(PluginUpdates).Assembly.GetName().Version.ToString(3));
         private static readonly HttpClient Client=CreateClient();
@@ -39,6 +40,7 @@ namespace CadPlugins.LandscapeCad
         internal sealed class Release
         {
             public string tag_name {get;set;}
+            public string body {get;set;}
             public bool draft {get;set;}
             public bool prerelease {get;set;}
             public Asset[] assets {get;set;}
@@ -176,7 +178,8 @@ namespace CadPlugins.LandscapeCad
                 var digest="sha256:"+BitConverter.ToString(sha.ComputeHash(file)).Replace("-","");
                 if(file.Length!=asset.size || !digest.Equals(asset.digest,StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("安装包已更改，请重新下载。");
-                Process.Start(new ProcessStartInfo(path,"/FROMCAD=1") { UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path) })?.Dispose();
+                using(var process=Process.Start(new ProcessStartInfo(path,"/FROMCAD=1") { UseShellExecute=true,WorkingDirectory=Path.GetDirectoryName(path) }))
+                    if(process==null)throw new InvalidOperationException("无法启动安装程序，请重试。");
             }
         }
     }

@@ -73,111 +73,210 @@ namespace CadPlugins.LandscapeCad
         }
     }
 
-    internal sealed class UpdateForm : Form
+    internal sealed partial class SystemSettingsForm
     {
-        private readonly Label status=new Label{Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
-        private readonly ProgressBar bar=new ProgressBar{Dock=DockStyle.Fill,Margin=new Padding(3,4,3,4)};
-        private readonly Button action=new Button{Width=118,Height=30,Text="检查更新"};
-        private readonly Button close=new Button{Width=80,Height=30,Text="关闭",DialogResult=DialogResult.Cancel};
-        private readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer{Interval=150};
+        private readonly Button checkNow=ActionButton("检查更新",108);
+        private readonly Button install=ActionButton("下载更新",124,true);
+        private readonly Label latest=Caption("尚未检查",Ink);
+        private readonly Label updateState=new Label{Name="UpdateStatus",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,
+            AutoEllipsis=true,UseMnemonic=false};
+        private readonly ProgressBar progress=new ProgressBar{Dock=DockStyle.Fill,Margin=new Padding(3,0,16,4),Visible=false};
+        private readonly TextBox notes=new TextBox{Name="ReleaseNotes",ReadOnly=true,Multiline=true,Dock=DockStyle.Fill,
+            ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,BackColor=Paper,ForeColor=Ink};
+        private readonly System.Windows.Forms.Timer updateTimer=new System.Windows.Forms.Timer{Interval=120};
         private CancellationTokenSource pending;
         private Task<PluginUpdates.Release> check;
         private Task<string> download;
         private PluginUpdates.Release release;
         private volatile int percent;
+        private string installerPath;
+        private bool launchRequested;
 
-        internal UpdateForm()
+        internal Func<CancellationToken,Task<PluginUpdates.Release>> CheckRelease=PluginUpdates.Check;
+        internal Func<PluginUpdates.Release,Action<int>,CancellationToken,Task<string>> DownloadRelease=PluginUpdates.Download;
+
+        private Control ProjectLink(string title,string url)
         {
-            Text="LandscapeCad · 版本更新";
-            StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;
-            ShowInTaskbar=MinimizeBox=MaximizeBox=false;AutoScaleMode=AutoScaleMode.Dpi;
-            Font=new Font("Microsoft YaHei UI",9);ClientSize=new Size(460,198);
-            var panel=new TableLayoutPanel{Padding=new Padding(14,10,14,8),Dock=DockStyle.Fill,RowCount=5,ColumnCount=1};
-            foreach(var height in new[]{28,45,23,40,44})panel.RowStyles.Add(new RowStyle(SizeType.Absolute,height));
-            Controls.Add(panel);
-            panel.Controls.Add(new Label{Text="当前版本    "+PluginUpdates.Current+"      更新来源    GitHub · Hett0000/LandscapeCad",
-                TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(0,105,102),Dock=DockStyle.Fill});
-            panel.Controls.Add(status);panel.Controls.Add(bar);
-            panel.Controls.Add(new Label{Text="下载校验通过后将打开安装向导。请保存图纸，再退出 CAD 和天正。",TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill});
-            var row=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=1,ColumnCount=3,Margin=Padding.Empty};
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            var page=new LinkLabel{Text="查看 GitHub 发布页",AutoSize=true,Anchor=AnchorStyles.Left};
-            page.LinkClicked+=(s,e)=>{
-                try{Process.Start(new ProcessStartInfo(PluginUpdates.Releases+"/latest"){UseShellExecute=true})?.Dispose();}
-                catch(Exception){MessageBox.Show(this,PluginUpdates.Releases+"/latest","请在浏览器中打开");}
+            var link=new LinkLabel{Text=title,AutoSize=true,Anchor=AnchorStyles.Right,
+                LinkBehavior=LinkBehavior.HoverUnderline,LinkColor=Teal,ActiveLinkColor=Ink};
+            link.LinkClicked+=(s,e)=>{
+                try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose();}
+                catch(Exception){MessageBox.Show(this,"请在浏览器中打开\n"+url,title,MessageBoxButtons.OK,MessageBoxIcon.Information);}
             };
-            row.Controls.Add(page);row.Controls.Add(action);row.Controls.Add(close);panel.Controls.Add(row);
-            CancelButton=close;
-            Shown+=(s,e)=>Begin();
-            action.Click+=(s,e)=>Begin();
-            timer.Tick+=(s,e)=>Poll();
+            return link;
         }
 
-        private void Begin()
+        private Control UpdatesPage()
         {
-            pending?.Dispose();
+            var page=LayoutFor(new[]{0},76,58,32,0,50);
+            page.Padding=new Padding(0,14,0,0);
+            var versions=LayoutFor(new[]{0,0,-1},0);
+            versions.BackColor=Paper;versions.Padding=new Padding(12,6,12,6);
+            versions.Margin=new Padding(3,0,3,0);
+            Control VersionColumn(string title,Label value)
+            {
+                var col=LayoutFor(new[]{0},26,0);
+                col.Controls.Add(Caption(title,Muted));
+                value.Font=bold;
+                col.Controls.Add(value);
+                return col;
+            }
+            versions.Controls.Add(VersionColumn("当前版本",Caption("LandscapeCad  "+PluginUpdates.Current,Ink)));
+            latest.Name="LatestVersion";
+            versions.Controls.Add(VersionColumn("最新正式版",latest));
+            checkNow.Name="CheckNow";
+            checkNow.Click+=(s,e)=>{
+                if(pending!=null){
+                    pending.Cancel();checkNow.Enabled=false;
+                    updateState.Text="正在取消…";
+                }
+                else StartUpdate(false);
+            };
+            versions.Controls.Add(checkNow);
+            page.Controls.Add(versions);
+
+            var actions=LayoutFor(new[]{0,-1},0);
+            var state=LayoutFor(new[]{0},0,13);
+            updateState.Text=UpdateNotice.Available?"发现新版本，点击「检查更新」查看详情。":"从 GitHub 检查正式版更新。";
+            state.Controls.Add(updateState);state.Controls.Add(progress);
+            actions.Controls.Add(state);
+            install.Name="InstallUpdate";install.Visible=false;
+            install.Click+=(s,e)=>{
+                if(installerPath==null){StartUpdate(true);return;}
+                Finish();
+                launchRequested=DialogResult==DialogResult.OK;
+            };
+            actions.Controls.Add(install);
+            page.Controls.Add(actions);
+
+            var heading=Heading("更新说明");heading.ForeColor=Teal;
+            page.Controls.Add(heading);
+            var detail=LayoutFor(new[]{0},0);
+            detail.Padding=new Padding(12,9,5,8);detail.Margin=new Padding(3,0,3,0);detail.BackColor=Paper;
+            notes.Text="检查更新后，这里会显示最新正式版的更新内容。\r\n\r\n下载并校验通过后，点击「启动安装程序」将保存设置并关闭此窗口。请保存全部图纸，退出 CAD 和天正后再继续安装。";
+            detail.Controls.Add(notes);page.Controls.Add(detail);
+            var auto=LayoutFor(new[]{-1,0},0);
+            auto.Controls.Add(checkUpdates);
+            auto.Controls.Add(Caption("每天首次启动 CAD 时检查，发现新版后在命令行提示。",Muted));
+            page.Controls.Add(auto);
+            updateTimer.Tick+=(s,e)=>PollUpdate();
+            return page;
+        }
+
+        internal void OpenUpdates()
+        {
+            SwitchPage(3);
+            StartUpdate(false);
+        }
+
+        private void StartUpdate(bool downloading)
+        {
+            if(pending!=null)return;
             pending=new CancellationTokenSource();
             var token=pending.Token;
-            action.Enabled=false;close.Text="取消";percent=bar.Value=0;
-            if(release?.Installer==null || release.Version<=PluginUpdates.Current)
-            {
-                status.Text="正在检查 GitHub 正式版…";
-                bar.Style=ProgressBarStyle.Marquee;
-                check=Task.Run(()=>PluginUpdates.Check(token),token);
+            checkNow.Text=downloading?"取消下载":"取消检查";
+            install.Visible=false;
+            updateState.ForeColor=Ink;
+            progress.Style=downloading?ProgressBarStyle.Continuous:ProgressBarStyle.Marquee;
+            progress.Visible=true;progress.Value=percent=0;
+            if(downloading){
+                updateState.Text="正在下载安装包…";
+                var selected=release;
+                download=Task.Run(()=>DownloadRelease(selected,n=>percent=n,token),token);
             }
-            else
-            {
-                bar.Style=ProgressBarStyle.Continuous;
-                download=Task.Run(()=>PluginUpdates.Download(release,n=>percent=n,token),token);
+            else{
+                updateState.Text="正在检查 GitHub 正式版…";
+                check=Task.Run(()=>CheckRelease(token),token);
             }
-            timer.Start();
+            updateTimer.Start();
         }
 
-        // Poll on CAD's dialog thread. No worker calls CAD or touches a control.
-        private void Poll()
+        private void ShowAction()
         {
-            if(download!=null)
-            {
-                bar.Value=percent;
-                status.Text="正在下载 "+release.Version+"    "+percent+"%";
-                if(!download.IsCompleted)return;
+            install.Text=installerPath==null?"下载更新":"启动安装程序";
+            install.Visible=release?.Installer!=null && release.Version>PluginUpdates.Current;
+        }
+
+        // Only the CAD dialog thread updates controls. Switching categories keeps the transfer alive.
+        internal void PollUpdate()
+        {
+            if(pending==null)return;
+            if(download!=null && !pending.IsCancellationRequested){
+                progress.Value=percent;
+                updateState.Text=percent>=99?"正在校验安装包…":"正在下载 "+release.Version+"    "+percent+"%";
             }
-            if(check!=null && !check.IsCompleted)return;
-            timer.Stop();bar.Style=ProgressBarStyle.Continuous;close.Text="关闭";
-            action.Enabled=true;action.Text="重新检查";
-            try
-            {
-                if(download!=null)
-                {
-                    var path=download.GetAwaiter().GetResult();
-                    PluginUpdates.Launch(path,release.Installer);
-                    status.Text="已启动安装向导。请关闭本窗口，保存图纸并退出 CAD 和天正。";
-                    action.Enabled=false;bar.Value=100;
+            if(download!=null ? !download.IsCompleted : !check.IsCompleted)return;
+            updateTimer.Stop();
+            checkNow.Text="重新检查";checkNow.Enabled=true;
+            progress.Visible=false;
+            try{
+                if(pending.IsCancellationRequested){
+                    updateState.Text=download==null?"已取消检查。":"已取消下载。";
                     return;
                 }
-                release=check.GetAwaiter().GetResult();
-                if(release.Version<=PluginUpdates.Current)status.Text="当前已是最新版本。";
-                else if(release.Installer==null)status.Text="发现新版 "+release.Version+"，尚无可校验的安装包，请查看发布页。";
-                else
-                {
-                    status.Text="发现新版 "+release.Version+"    ·    安装包 "+(release.Installer.size/1048576.0).ToString("0.0")+" MB";
-                    action.Text="下载并安装";
+                if(download!=null){
+                    installerPath=download.GetAwaiter().GetResult();
+                    ShowVerified();
+                    return;
+                }
+                var result=check.GetAwaiter().GetResult();
+                if(result.Installer==null || release?.Version!=result.Version ||
+                    release.Installer?.digest!=result.Installer.digest || release.Installer?.size!=result.Installer.size)
+                    installerPath=null;
+                release=result;
+                latest.Text=release.Version.ToString();
+                latest.ForeColor=release.Version>PluginUpdates.Current?Teal:Ink;
+                var body=(release.body??"").Trim();
+                notes.Text=body.Length==0?"此版本未提供更新说明。":System.Text.RegularExpressions.Regex
+                    .Replace(body,@"(?m)^#{1,6} +","").Replace("**","").Replace("\x60","").Replace("\r\n","\n").Replace("\n","\r\n");
+                if(release.Version<=PluginUpdates.Current)
+                    updateState.Text=release.Version==PluginUpdates.Current?"当前已是最新版本。":"当前版本高于 GitHub 最新正式版。";
+                else if(release.Installer==null)
+                    updateState.Text="发现新版，尚无可校验的安装包，请查看 GitHub 发布页。";
+                else if(installerPath!=null)ShowVerified();
+                else{
+                    updateState.ForeColor=Teal;
+                    updateState.Text="发现新版本 "+release.Version+"    ·    安装包 "+(release.Installer.size/1048576.0).ToString("0.0")+" MB";
                 }
             }
-            catch(Exception error)
-            {
-                release=null;
-                status.Text=error is OperationCanceledException?"连接超时，请稍后重试。":"更新未完成。"+error.Message;
+            catch(Exception error){
+                updateState.ForeColor=Color.Firebrick;
+                updateState.Text=error is OperationCanceledException?"连接超时，请重试。":"更新未完成。"+error.Message;
             }
-            finally{download=null;check=null;}
+            finally{
+                pending.Dispose();pending=null;
+                download=null;check=null;
+                ShowAction();
+            }
+        }
+
+        private void ShowVerified()
+        {
+            progress.Value=100;progress.Visible=true;
+            updateState.ForeColor=Teal;
+            updateState.Text="校验通过。启动后将关闭设置，请保存图纸并退出 CAD 和天正。";
+        }
+
+        internal bool TryLaunchInstaller(Action<string,PluginUpdates.Asset> launch)
+        {
+            if(!launchRequested)return true;
+            launchRequested=false;
+            try{launch(installerPath,release.Installer);return true;}
+            catch(Exception error){
+                DialogResult=DialogResult.None;
+                if(error is System.IO.IOException || error is System.IO.InvalidDataException)installerPath=null;
+                progress.Visible=false;
+                updateState.ForeColor=Color.Firebrick;
+                updateState.Text="未启动安装程序。"+error.Message;
+                ShowAction();
+                return false;
+            }
         }
 
         protected override void Dispose(bool disposing)
         {
-            if(disposing)
-            {
-                timer.Dispose();
+            if(disposing){
+                updateTimer.Dispose();
                 pending?.Cancel();pending?.Dispose();pending=null;
             }
             base.Dispose(disposing);

@@ -98,7 +98,7 @@ foreach($year in $bands.Keys){
             if(($AttributeHolesOnly -or $AttributeSidebarOnly -or $BlockTextOnly) -and $suite -in 'AttributeHoles','AttributeSidebar','BlockText' -and $year -eq '2023'){$settingsProbe=$run}
             if($BlockTextOnly -and !(Select-String -LiteralPath "$run/report.txt" -SimpleMatch 'PASS shared block text' -Quiet)){throw "Missing block text checks $year"}
             if($suite -eq 'AttributeSidebar'){
-                foreach($check in 'attribute and sidebar','IME settings','drawing settings tabs and style repair return','settings icons'){
+                foreach($check in 'attribute and sidebar','IME settings','drawing settings tabs and style repair return','settings icons','inline updates'){
                     if(!(Select-String -LiteralPath "$run/report.txt" -SimpleMatch "PASS $check" -Quiet)){throw "Missing $check $year"}
                 }
             }

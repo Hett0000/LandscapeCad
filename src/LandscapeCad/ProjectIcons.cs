@@ -9,7 +9,7 @@ namespace CadPlugins.LandscapeCad
     internal enum ProjectIcon
     {
         Folder, Drawing, Frame, Number, Refresh, Directory, Print, Clear, History, Calendar, PrintStyle,
-        SystemSettings, DrawingSettings, Editing, Shortcuts, Ime, Updates, Paper, Labels
+        SystemSettings, DrawingSettings, Editing, Shortcuts, Ime, Updates, Paper, Labels, About, Landscape
     }
 
     internal static class ProjectIcons
@@ -122,6 +122,20 @@ namespace CadPlugins.LandscapeCad
                         }
                         white.Width=1.95f;
                         g.DrawRectangle(white,6.5f,7.5f,11,6.5f);Line(12,4.8f,12,17.2f);
+                        break;
+                    case ProjectIcon.About:
+                        Surface(1,1,22,22,11,0x8b9eff,0x5541ca);
+                        g.FillEllipse(Brushes.White,10.35f,5,3.3f,3.3f);
+                        white.Width=2.4f;
+                        Line(10,11,12,11);Line(12,11,12,18);Line(9.8f,18,14.2f,18);
+                        break;
+                    case ProjectIcon.Landscape:
+                        Surface(1,1,22,22,5.5f,0x24cba2,0x006563);
+                        g.FillEllipse(Brushes.White,14.5f,5,3.7f,3.7f);
+                        white.Width=1.45f;
+                        Line(4.8f,15,10,7);Line(10,7,16.7f,17.3f);
+                        Line(13.3f,12,15.3f,10.8f);Line(15.3f,10.8f,19.4f,17.3f);
+                        Line(5,17.3f,19.4f,17.3f);
                         break;
                     case ProjectIcon.Updates:
                         Surface(1,1,22,22,11,0x63ccff,0x2262e4);

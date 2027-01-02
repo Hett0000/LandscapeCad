@@ -279,7 +279,7 @@ namespace CadPlugins.LandscapeCad
         internal static ObjectId Layer(Database db, Transaction tx, string suffix, int rgb)
         {
             var binding=LayerMapping.Get(db,tx,suffix);
-            var name=binding?.Target??LayerMapping.DefaultName(suffix);
+            var name=binding?.Target??"-0LS "+suffix;
             var table = (LayerTable)tx.GetObject(db.LayerTableId, OpenMode.ForRead);
             if (!table.Has(name))
             {

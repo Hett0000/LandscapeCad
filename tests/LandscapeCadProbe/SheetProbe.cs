@@ -338,15 +338,66 @@ namespace CadPlugins.LandscapeCadProbe
                 }
             }
         }
+        static void CheckJundLayers(Database db)
+        {
+            var defaults=LayerMapping.Defaults(151);
+            var reference=Environment.GetEnvironmentVariable("LANDCAD_TEST_PROFILE");
+            if(!string.IsNullOrEmpty(reference))
+            using(var source=new Database(false,true)){
+                source.ReadDwgFile(reference,FileOpenMode.OpenForReadAndAllShare,false,null);
+                source.CloseInput(true);
+                using(var tx=source.TransactionManager.StartTransaction()){
+                    var table=(LayerTable)tx.GetObject(source.LayerTableId,OpenMode.ForRead);
+                    var shared=defaults.Rows.Where(r=>table.Has(r.Target)).ToArray();
+                    Check(shared.Length==21,"JUND template shared layers");
+                    foreach(var row in shared){
+                        var l=(LayerTableRecord)tx.GetObject(table[row.Target],OpenMode.ForRead);
+                        Check(l.IsPlottable && row.SameStyle(LayerMapping.Describe(l,tx)),"JUND template "+row.Target);
+                    }
+                    Check(Drawing.PointLayer(source,tx,"ET")==table["-0LS 绿化-常绿乔木"] &&
+                        BorderGeometry.Layer(source,tx,"0L-Pave 铺装图案")==table["0L-Pave 铺装图案"],
+                        "JUND template reuses layers");
+                }
+            }
+            using(var tx=db.TransactionManager.StartTransaction()){
+                var table=(LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead);
+                var grid=GridData.Defaults(db,tx);
+                var id=GridDrawing.ResolveLayer(db,tx,grid.Minor.Layer,GridDrawing.Minor);
+                var minor=(LayerTableRecord)tx.GetObject(id,OpenMode.ForRead);
+                var dash=(LinetypeTableRecord)tx.GetObject(minor.LinetypeObjectId,OpenMode.ForRead);
+                Check(minor.Name=="Grid"&&minor.Color.ColorIndex==9&&grid.Minor.Pattern=="ByLayer"&&
+                    grid.Major.Layer=="DIM_COOR_GRID"&&grid.Labels.Layer=="DIM_COOR"&&dash.Name=="DASH"&&
+                    Math.Abs(dash.DashLengthAt(0)-.25)<1e-9&&Math.Abs(dash.DashLengthAt(1)+.10)<1e-9,"JUND grid and DASH");
+                var line=BorderGeometry.Layer(db,tx,BorderGeometry.DefaultLine);
+                var fill=BorderGeometry.Layer(db,tx,PavingForm.DefaultLayer);
+                var label=Drawing.LabelLayer(db,tx,new DrawingItem{Role=Drawing.PavingArea});
+                Check(line==table["0L-Pave 铺装图案"]&&fill==table["0L-Hatch 填充"]&&label==table["DIM_LEAD"]&&
+                    !table.Has("-0LS 绿化-落叶乔木"),"JUND lazy paving creation");
+                LayerMapping.Apply(db,tx,LayerMapping.Load(db,tx));
+                foreach(var row in defaults.Rows){
+                    var l=(LayerTableRecord)tx.GetObject(table[row.Target],OpenMode.ForRead);
+                    Check(row.Role==LayerMapping.Edge?!l.IsPlottable:l.IsPlottable&&row.SameStyle(LayerMapping.Describe(l,tx)),
+                        "JUND applied "+row.Target);
+                }
+                var existing=(LayerTableRecord)tx.GetObject(fill,OpenMode.ForWrite);
+                existing.LineWeight=LineWeight.LineWeight050;
+                LayerMapping.Apply(db,tx,LayerMapping.Load(db,tx));
+                Check(existing.LineWeight==LineWeight.LineWeight050,"JUND existing style preserved");
+                tx.Abort();
+            }
+        }
         static void CheckLayerUpgrade(Database db)
         {
             using(var tx=db.TransactionManager.StartTransaction()){
                 var defaults=LayerMapping.Defaults(151);
                 var old=defaults.Copy("旧模板");
+                old.PresetVersion=0;
                 foreach(var row in old.Rows)row.Target="-0LS "+row.Role;
                 void Insert(int i,string role)=>old.Rows.Insert(i,new LayerBinding{Role=role,Target="OLD_"+i,Color=-107});
                 Insert(14,"绿化-苗木表");Insert(15,"图库-图块");Insert(20,"铺装-材料表");Insert(23,"出图-目录");
                 old.Rows[0].Target="MY_TREE";
+                old.Rows[1].EditStyle=true;
+                old.Rows[1].Color=-104;
                 old.Rows[22].Target="MY_SYMBOL";
                 Drawing.Write((DBDictionary)tx.GetObject(db.NamedObjectsDictionaryId,OpenMode.ForRead),
                     "LANDSCAPECAD_LAYERS_V1",new LayerProfiles{Templates={old}},tx);
@@ -354,12 +405,16 @@ namespace CadPlugins.LandscapeCadProbe
                     LayerMapping.Name(db,tx,LayerMapping.Symbol)=="MY_SYMBOL","legacy defaults before opening manager");
                 var data=LayerMapping.Load(db,tx);
                 var profile=data.Templates.Single();
+                Check(profile.Rows[1].Color==-104&&profile.Rows.Single(r=>r.Role=="铺装-标注").Target=="DIM_LEAD"&&
+                    profile.Rows.Single(r=>r.Role==GridDrawing.Minor).Target=="Grid","JUND migration and user style");
+                profile.Rows.Single(r=>r.Role=="铺装-标注").Target="-0LS 铺装-标注";
                 Check(profile.Rows.Count==24 && profile.Rows[0].Target=="MY_TREE" &&
                     profile.Rows.All(r=>!r.Target.StartsWith("OLD_")),"retired roles removed");
                 profile.Rows.Single(r=>r.Role==LayerMapping.Index).Target="-0LS 出图-索引";
                 LayerMapping.Apply(db,tx,data);
                 var layers=(LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead);
                 Check(LayerMapping.Name(db,tx,LayerMapping.Index)=="-0LS 出图-索引" && layers.Has("MY_SYMBOL") &&
+                    LayerMapping.Name(db,tx,"铺装-标注")=="-0LS 铺装-标注" &&
                     !new[]{14,15,20,23}.Any(i=>layers.Has("OLD_"+i)) && Drawing.ZeroLayer(db,tx)==db.LayerZero,
                     "explicit layer targets retained after apply");
                 var early=old.Copy("早期模板");
@@ -393,6 +448,7 @@ namespace CadPlugins.LandscapeCadProbe
                     }
                 }
                 CheckTextStyles(db);
+                CheckJundLayers(db);
                 CheckLayerUpgrade(db);
                 using(var view=new ViewTableRecord{Target=new Point3d(10,24,0),CenterPoint=new Point2d(70,20),
                     Width=100,Height=60,ViewDirection=Vector3d.ZAxis,ViewTwist=Math.PI*.5}){

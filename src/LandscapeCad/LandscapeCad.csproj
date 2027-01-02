@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="../Compatibility/CadTarget.props" />
   <PropertyGroup>
-    <Version>0.7.2</Version>
+    <Version>0.7.5</Version>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="PDFsharp" Version="1.50.5147" />

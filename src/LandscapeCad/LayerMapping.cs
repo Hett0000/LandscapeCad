@@ -25,7 +25,8 @@ namespace CadPlugins.LandscapeCad
     {
         public string Name {get;set;}="默认配置";
         public List<LayerBinding> Rows {get;set;}=new List<LayerBinding>();
-        internal LayerTemplate Copy(string name)=>new LayerTemplate{Name=name,Rows=Rows.Select(r=>r.Copy()).ToList()};
+        public int PresetVersion {get;set;}
+        internal LayerTemplate Copy(string name)=>new LayerTemplate{Name=name,PresetVersion=PresetVersion,Rows=Rows.Select(r=>r.Copy()).ToList()};
     }
 
     public sealed class LayerProfiles
@@ -38,30 +39,33 @@ namespace CadPlugins.LandscapeCad
     {
         internal const string Edge="铺装-控制边界";
         internal const string Index="出图-索引", Symbol="出图-符号";
+        internal const string PavingFill="0L-Hatch 填充", PavingLines="0L-Pave 铺装图案";
+        internal const string GridDash="DASH";
         private static readonly string[] Retired={"绿化-苗木表","图库-图块","铺装-材料表","出图-目录"};
-        internal static string DefaultName(string role)=>
-            role==Index?"DIM_IDEN":role==Symbol?"DIM_SYMB":"-0LS "+role;
         private const string Key="LANDSCAPECAD_LAYERS_V1";
         private static readonly ConditionalWeakTable<Transaction,Dictionary<string,LayerBinding>> Cache=
             new ConditionalWeakTable<Transaction,Dictionary<string,LayerBinding>>();
 
         internal static LayerTemplate Defaults(short edgeColor)
         {
-            var profile=new LayerTemplate();
-            void Row(string role,int rgb)=>profile.Rows.Add(new LayerBinding{Role=role,Target=DefaultName(role),Color=rgb});
-            Row("绿化-常绿乔木",0x00CC99); Row("绿化-落叶乔木",0xBFFF00);
-            Row("绿化-常绿灌木",0x00CC00); Row("绿化-落叶灌木",0xFF00FF);
-            Row("绿化-球",0x7FCC66); Row("绿化-坐标点",0xFFFFFF);
-            Row("绿化-乔木标注",0xCC0000); Row("绿化-灌木标注",0xFF00FF); Row("绿化-球标注",0xFF00FF);
-            Row("绿化-地被线",0x7FCC66); Row("绿化-草坪线",0x7FCC66);
-            Row("绿化-地被线填充",0x848484); Row("绿化-地被线标注",0xFF00FF);
-            Row("绿化-提取封闭线",0xFF0000);
-            Row("铺装-填充",0x848484); Row("铺装-分割线",-107);
-            Row("铺装-边界",0xFFFFFF); Row("铺装-标注",0xFFFFFF);
-            Row(Index,-103); Row(Symbol,-103);
-            Row(GridDrawing.Minor,-108); Row(GridDrawing.Major,-107); Row(GridDrawing.Labels,-107);
-            Row(Edge,-100-edgeColor);
-            profile.Rows.Last().Pattern=PavingModule.EdgeType;
+            var profile=new LayerTemplate{Name="JUND 2023",PresetVersion=1};
+            // Keep indexed colours as ACI for colour-dependent plot styles. Weight is in 0.01 mm.
+            void Row(string role,int aci,string target=null,int weight=-3,string pattern="Continuous")=>
+                profile.Rows.Add(new LayerBinding{Role=role,Target=target??"-0LS "+role,
+                    Color=-100-aci,Weight=weight,Pattern=pattern});
+            Row("绿化-常绿乔木",122); Row("绿化-落叶乔木",60);
+            Row("绿化-常绿灌木",92); Row("绿化-落叶灌木",210);
+            Row("绿化-球",83); Row("绿化-坐标点",7);
+            Row("绿化-乔木标注",12,weight:25); Row("绿化-灌木标注",210,weight:25); Row("绿化-球标注",6,weight:25);
+            Row("绿化-地被线",83); Row("绿化-草坪线",83);
+            Row("绿化-地被线填充",252,weight:25); Row("绿化-地被线标注",6,weight:25);
+            Row("绿化-提取封闭线",10);
+            Row("铺装-填充",8,PavingFill); Row("铺装-分割线",142,PavingLines);
+            Row("铺装-边界",4,"0L-Border 景观边线"); Row("铺装-标注",3,"DIM_LEAD");
+            Row(Index,3,"DIM_IDEN"); Row(Symbol,3,"DIM_SYMB");
+            Row(GridDrawing.Minor,9,"Grid",pattern:GridDash);
+            Row(GridDrawing.Major,7,"DIM_COOR_GRID"); Row(GridDrawing.Labels,3,"DIM_COOR");
+            Row(Edge,edgeColor,pattern:PavingModule.EdgeType);
             return profile;
         }
 
@@ -80,10 +84,18 @@ namespace CadPlugins.LandscapeCad
                 // Only old templates had dedicated table rows. A newly chosen -0LS target must survive a reload.
                 foreach(var row in rows.Where(r=>r.Role==Index || r.Role==Symbol))
                     if(string.Equals(row.Target,"-0LS "+row.Role,StringComparison.OrdinalIgnoreCase))
-                        row.Target=DefaultName(row.Role);
+                        row.Target=defaults.Rows.Single(r=>r.Role==row.Role).Target;
             }
             var old=rows.ToDictionary(r=>r.Role);
-            template.Rows=defaults.Rows.Select(r=>old.TryGetValue(r.Role,out var existing)?existing:r.Copy()).ToList();
+            template.Rows=defaults.Rows.Select(r=>{
+                if(!old.TryGetValue(r.Role,out var existing))return r.Copy();
+                // Only migrate untouched legacy assignments once. A later explicit -0LS mapping is intentional.
+                if(template.PresetVersion<defaults.PresetVersion && !existing.EditStyle &&
+                    r.Role!=Index && r.Role!=Symbol && r.Role!=Edge && existing.Target=="-0LS "+r.Role)
+                    return r.Copy();
+                return existing;
+            }).ToList();
+            template.PresetVersion=Math.Max(template.PresetVersion,defaults.PresetVersion);
         }
 
         internal static LayerProfiles Load(Database db,Transaction tx)
@@ -102,15 +114,13 @@ namespace CadPlugins.LandscapeCad
         private static Dictionary<string,LayerBinding> Read(Database db,Transaction tx)
         {
             return Cache.GetValue(tx,t=>{
-                var root=(DBDictionary)t.GetObject(db.NamedObjectsDictionaryId,OpenMode.ForRead);
-                if(!root.Contains(Key)) return new Dictionary<string,LayerBinding>();
                 var data=Load(db,t);
                 return data.Templates[data.Active].Rows.ToDictionary(r=>r.Role);
             });
         }
         internal static LayerBinding Get(Database db,Transaction tx,string role)=>
             Read(db,tx).TryGetValue(role,out var value)?value:null;
-        internal static string Name(Database db,Transaction tx,string role)=>Get(db,tx,role)?.Target??DefaultName(role);
+        internal static string Name(Database db,Transaction tx,string role)=>Get(db,tx,role)?.Target??"-0LS "+role;
         internal static bool IsPlantLayer(Database db,Transaction tx,string layer)=>
             Read(db,tx).Values.Any(b=>string.Equals(layer,b.Target,StringComparison.OrdinalIgnoreCase) &&
                 new[]{"绿化-常绿乔木","绿化-落叶乔木","绿化-常绿灌木","绿化-落叶灌木","绿化-球"}.Contains(b.Role));
@@ -132,6 +142,15 @@ namespace CadPlugins.LandscapeCad
         internal static void SetStyle(Database db,Transaction tx,LayerTableRecord layer,LayerBinding binding)
         {
             var types=(LinetypeTable)tx.GetObject(db.LinetypeTableId,OpenMode.ForRead);
+            if(binding.Pattern==GridDash && !types.Has(GridDash))
+            {
+                if(!types.IsWriteEnabled)types.UpgradeOpen();
+                var dash=new LinetypeTableRecord{Name=GridDash,AsciiDescription="Dashed __ __ __",PatternLength=.35,NumDashes=2};
+                dash.SetDashLengthAt(0,.25);
+                dash.SetDashLengthAt(1,-.10);
+                types.Add(dash);
+                tx.AddNewlyCreatedDBObject(dash,true);
+            }
             if(!types.Has(binding.Pattern) || types[binding.Pattern]==db.ByBlockLinetype || types[binding.Pattern]==db.ByLayerLinetype)
                 throw new InvalidOperationException("当前图纸未加载可用线型 "+binding.Pattern+"，请调整 "+binding.Role);
             if((binding.Color<0 && (binding.Color< -355 || binding.Color> -101)) || binding.Color>0xFFFFFF ||
@@ -205,7 +224,8 @@ namespace CadPlugins.LandscapeCad
                     .Select(l=>LayerMapping.Describe(l,tx)).OrderBy(r=>r.Target).ToArray();
                 patterns=((LinetypeTable)tx.GetObject(db.LinetypeTableId,OpenMode.ForRead)).Cast<ObjectId>()
                     .Where(id=>id!=db.ByBlockLinetype && id!=db.ByLayerLinetype)
-                    .Select(id=>((LinetypeTableRecord)tx.GetObject(id,OpenMode.ForRead)).Name).ToArray();
+                    .Select(id=>((LinetypeTableRecord)tx.GetObject(id,OpenMode.ForRead)).Name)
+                    .Concat(new[]{LayerMapping.GridDash}).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }
             using(var form=new LayerManagerForm(profiles,defaults,available,patterns))
             {

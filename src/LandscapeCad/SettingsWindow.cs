@@ -29,7 +29,7 @@ namespace CadPlugins.LandscapeCad
         }
         private readonly Control[] pages;
         protected readonly Font bold;
-        private readonly Font title;
+        protected readonly Font title;
         protected int active=-1;
         private readonly TableLayoutPanel nav;
         private readonly Panel content;

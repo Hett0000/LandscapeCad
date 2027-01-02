@@ -1579,6 +1579,8 @@ namespace CadPlugins.LandscapeCadProbe
                 Log("PASS settings icons");
                 TestAttributeSettings(db);
                 TestUpdates();
+                TestInlineUpdate();
+                Log("PASS inline updates, cancel, download and closed dialog handoff");
                 Log("PASS update checks, package integrity and settings");
                 doc.Editor.Command("AIPSTATUS");
                 using(var tx=db.TransactionManager.StartTransaction()){
@@ -1749,9 +1751,9 @@ namespace CadPlugins.LandscapeCadProbe
             var asset=new PluginUpdates.Asset{name=file, browser_download_url=PluginUpdates.Releases+"/download/v0.7.0/"+file,
                 size=3,digest="sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
             var json=new ProjectJson();
-            var text=json.Serialize(new {tag_name="v0.7.0",prerelease=false,assets=new[]{asset}});
+            var text=json.Serialize(new {tag_name="v0.7.0",body="更新内容",prerelease=false,assets=new[]{asset}});
             var parsed=PluginUpdates.Parse(text);
-            Assert(parsed.Installer!=null && parsed.Version>new Version(0,6,99),"numeric version");
+            Assert(parsed.Installer!=null && parsed.Version>new Version(0,6,99) && parsed.body=="更新内容","numeric version and notes");
             Assert(PluginUpdates.Parse(text.Replace("Hett0000","Other")).Installer==null,"reject external URL");
             Assert(PluginUpdates.Parse(text.Replace("sha256:","unknown:")).Installer==null,"require digest");
             bool blocked=false;
@@ -1777,10 +1779,74 @@ namespace CadPlugins.LandscapeCadProbe
             Assert(LinePattern.BuiltIns().All(p=>p.Strokes.Length>0&&p.Aspect>0),"built-in pattern fallback");
         }
 
+        static void TestInlineUpdate()
+        {
+            var asset=new PluginUpdates.Asset{size=3*1024*1024};
+            var newer=new PluginUpdates.Release{Version=new Version(PluginUpdates.Current.Major+1,0,0),Installer=asset,
+                body="### 更新内容\n\n- 设置页显示更新进度。\n- 下载完成后可自行启动安装程序。"};
+            bool saved=false,launched=false;
+            using(var f=new SystemSettingsForm(new UserPreferences{CheckUpdates=true},p=>saved=!p.CheckUpdates){Opacity=0}){
+                Forms.Control Find(string name)=>f.Controls.Find(name,true).Single();
+                var check=(Forms.Button)Find("CheckNow");
+                var install=(Forms.Button)Find("InstallUpdate");
+                var state=Find("UpdateStatus");
+                void Wait(){
+                    for(int i=0;i<500 && check.Text.StartsWith("取消");i++){
+                        System.Threading.Thread.Sleep(5);
+                        f.PollUpdate();
+                    }
+                    Assert(check.Text=="重新检查","inline task finished");
+                }
+                f.CheckRelease=t=>System.Threading.Tasks.Task.FromResult(new PluginUpdates.Release{Version=PluginUpdates.Current});
+                f.OpenUpdates();f.Show();Wait();
+                Assert(check.Visible && !install.Visible && state.Text.Contains("最新版本"),"current release in settings");
+                f.CheckRelease=t=>System.Threading.Tasks.Task.FromResult(new PluginUpdates.Release{Version=newer.Version});
+                check.PerformClick();Wait();
+                Assert(!install.Visible && state.Text.Contains("尚无可校验"),"missing verified asset");
+                f.CheckRelease=t=>System.Threading.Tasks.Task.FromResult(newer);
+                check.PerformClick();Wait();
+                Assert(install.Visible && install.Text=="下载更新" && Find("ReleaseNotes").Text.StartsWith("更新内容"),"inline release notes");
+                f.DownloadRelease=(r,p,t)=>{t.WaitHandle.WaitOne(2500);t.ThrowIfCancellationRequested();return System.Threading.Tasks.Task.FromResult("unused");};
+                install.PerformClick();check.PerformClick();Wait();
+                Assert(install.Visible && state.Text.Contains("取消下载"),"download cancellation");
+                f.DownloadRelease=(r,p,t)=>{p(100);return System.Threading.Tasks.Task.FromResult("verified.exe");};
+                install.PerformClick();
+                ((Forms.Button)Find("NavEditing")).PerformClick();Wait();
+                ((Forms.Button)Find("NavUpdates")).PerformClick();
+                check.PerformClick();Wait();
+                f.Size=f.MinimumSize;f.Refresh();
+                Assert(install.Visible && install.Text=="启动安装程序" && f.DialogResult==Forms.DialogResult.None &&
+                    install.Parent.ClientRectangle.Contains(install.Bounds),"wait for explicit launch");
+                using(var bmp=new System.Drawing.Bitmap(f.Width,f.Height)){
+                    f.DrawToBitmap(bmp,new System.Drawing.Rectangle(0,0,f.Width,f.Height));
+                    bmp.Save("settings-ready.png");
+                }
+                ((Forms.CheckBox)Find("CheckUpdates")).Checked=false;
+                f.Hide();
+                Forms.DialogResult ClickInstall(){
+                    EventHandler click=null;
+                    click=(s,e)=>{
+                        if(!f.Visible)return;
+                        f.VisibleChanged-=click;
+                        f.BeginInvoke(new Action(()=>{install.PerformClick();if(f.DialogResult==Forms.DialogResult.None)f.Close();}));
+                    };
+                    f.VisibleChanged+=click;
+                    return f.ShowDialog();
+                }
+                Assert(ClickInstall()==Forms.DialogResult.OK && saved && !f.Visible,"closed settings before setup");
+                Assert(!f.TryLaunchInstaller((path,a)=>{throw new InvalidOperationException("取消启动");}) &&
+                    f.DialogResult==Forms.DialogResult.None && state.Text.Contains("取消启动"),"launch failure stays inline");
+                Assert(ClickInstall()==Forms.DialogResult.OK,"retry installation");
+                f.TryLaunchInstaller((path,a)=>launched=!f.Visible && path=="verified.exe" && a==asset);
+                Assert(launched,"handoff verified file");
+            }
+        }
+
         static void TestSettingsIcons()
         {
             var icons=new[]{ProjectIcon.SystemSettings,ProjectIcon.DrawingSettings,ProjectIcon.Editing,
-                ProjectIcon.Shortcuts,ProjectIcon.Ime,ProjectIcon.Updates,ProjectIcon.Paper,ProjectIcon.Labels};
+                ProjectIcon.Shortcuts,ProjectIcon.Ime,ProjectIcon.Updates,ProjectIcon.Paper,ProjectIcon.Labels,
+                ProjectIcon.About,ProjectIcon.Landscape};
             int[] sizes={14,16,24,32,48};
             using(var sheet=new System.Drawing.Bitmap(64*icons.Length,64*sizes.Length))
             using(var g=System.Drawing.Graphics.FromImage(sheet)){
@@ -1843,7 +1909,27 @@ namespace CadPlugins.LandscapeCadProbe
                 View("Updates","settings-updates");
                 Assert(updates.Checked && f.Controls.Find("CheckNow",true).Single().Visible,"update controls");
                 updates.Checked=false;
+                void CheckAbout(string file){
+                    View("About",file);
+                    var about=f.Controls.Find("AboutPage",true).Single();
+                    var version=f.Controls.Find("AboutVersion",true).Single();
+                    var labels=new System.Collections.Generic.List<Forms.Label>();
+                    void Fits(Forms.Control parent){
+                        foreach(Forms.Control child in parent.Controls){
+                            Assert(child.Visible && parent.ClientRectangle.Contains(child.Bounds),
+                                $"about layout {child.Text} {child.Bounds} inside {parent.ClientRectangle}");
+                            if(child is Forms.Label label)labels.Add(label);
+                            Fits(child);
+                        }
+                    }
+                    Fits(about);
+                    Assert(version.Text=="v"+PluginUpdates.Current && labels.Any(c=>c.Text=="H2C") &&
+                        labels.Any(c=>c.Text.Contains("MIT License")) &&
+                        labels.OfType<Forms.LinkLabel>().Count()==4 && saved==null,"about version, author, MIT and project links");
+                }
+                CheckAbout("settings-about");
                 f.Size=f.MinimumSize;
+                CheckAbout("settings-about-min");
                 View("Shortcuts","settings-min");
                 Assert(search.Text=="qab" && assigned.Checked && category.Text=="工具" && Equals(grid[1,0].Value,"QABX"),"retained edit and filters");
                 ((Forms.Button)f.Controls.Find("NavEditing",true).Single()).PerformClick();

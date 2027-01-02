@@ -184,12 +184,14 @@ namespace CadPlugins.LandscapeCadProbe
                     var parts=Items(tx,b.BlockTableRecord);
                     var lines=parts.OfType<Line>().ToArray();
                     var text=parts.OfType<DBText>().ToArray();
-                    Check(lines.Length==17&&lines.Count(l=>l.Layer=="-0LS 方格"&&l.Linetype=="DASHED")==12&&
-                        lines.Count(l=>l.Layer=="-0LS 网格"&&l.Linetype=="ByLayer")==5,"reversed corners, no duplicate lines");
-                    var minor=lines.First(l=>l.Linetype=="DASHED");
-                    var pattern=(LinetypeTableRecord)tx.GetObject(minor.LinetypeId,OpenMode.ForRead);
-                    Check(Math.Abs(pattern.PatternLength*minor.LinetypeScale*db.Ltscale-700)<1e-6&&
-                        ((LayerTableRecord)tx.GetObject(minor.LayerId,OpenMode.ForRead)).Color.ColorIndex==8,"grey minor grid and 7 mm paper pitch");
+                    Check(lines.Length==17&&lines.Count(l=>l.Layer=="Grid"&&l.Linetype=="ByLayer")==12&&
+                        lines.Count(l=>l.Layer=="DIM_COOR_GRID"&&l.Linetype=="ByLayer")==5&&
+                        text.All(t=>t.Layer=="DIM_COOR"),"reversed corners, no duplicate lines");
+                    var minor=lines.First(l=>l.Layer=="Grid");
+                    var layer=(LayerTableRecord)tx.GetObject(minor.LayerId,OpenMode.ForRead);
+                    var pattern=(LinetypeTableRecord)tx.GetObject(layer.LinetypeObjectId,OpenMode.ForRead);
+                    Check(pattern.Name=="DASH"&&Math.Abs(pattern.PatternLength*minor.LinetypeScale*db.Ltscale-700)<1e-6&&
+                        layer.Color.ColorIndex==9,"grey minor grid and 7 mm paper pitch");
                     Check(text.Length==5&&text.Count(t=>t.TextString=="0")==2&&text.Any(t=>t.TextString=="20")&&
                         text.All(t=>t.Position.X<0||t.Position.Y<0),"origin-relative metres, bottom and left labels");
                     Check(GridDrawing.Hit(b,tx,origin+new Vector3d(10000,500,0),5)&&!GridDrawing.Hit(b,tx,origin+new Vector3d(500,500,0),5),"double click only on grid geometry");
@@ -224,7 +226,7 @@ namespace CadPlugins.LandscapeCadProbe
                         revised.OfType<Line>().Count()==14&&revised.OfType<DBText>().Count()==10&&
                         revised.OfType<DBText>().Count(t=>t.TextString=="E20")==2&&
                         revised.OfType<DBText>().Any(t=>t.TextString=="10m"&&Math.Abs(t.Rotation-Math.PI/2)<1e-6),"edit copy, interval, all four sides, rotation and affixes");
-                    var styled=revised.OfType<Line>().First(l=>l.Linetype=="DASHED");
+                    var styled=revised.OfType<Line>().First(l=>l.Layer=="Grid"&&l.Linetype=="ByLayer");
                     Check((int)styled.LineWeight==25&&Math.Abs(styled.LinetypeScale*pattern.PatternLength*db.Ltscale-400)<1e-6,"edited weight and pitch");
                     var pl=new Polyline{Closed=true};
                     foreach(var p in new[]{new Point2d(0,0),new Point2d(12000,0),new Point2d(12000,12000),new Point2d(8000,12000),
@@ -289,7 +291,8 @@ namespace CadPlugins.LandscapeCadProbe
                     // A top-level Windows form can be clamped to the system minimum width.
                     sidebar.Dock=Forms.DockStyle.None;
                     int iconCount=0;
-                    foreach(var group in new[]{"设置","乔木灌木","灌木地被","景观图库","铺装填充","工具","管理出图"}){
+                    var sections=new[]{"设置","乔木灌木","灌木地被","景观图库","铺装填充","工具","管理出图"};
+                    foreach(var group in sections){
                         panel.Controls.OfType<Forms.Button>().Single(b=>b.Text=="+ "+group).PerformClick();
                         foreach(var size in new[]{new System.Drawing.Size(Sidebar.DefaultWidth,585),new System.Drawing.Size(87,480),new System.Drawing.Size(82,360)}){
                             f.ClientSize=new System.Drawing.Size(180,size.Height);
@@ -310,16 +313,16 @@ namespace CadPlugins.LandscapeCadProbe
                                 var title=rows.Single(b=>b.Text=="− "+group);
                                 using(var bitmap=new System.Drawing.Bitmap(title.Width,title.Height)){
                                     title.DrawToBitmap(bitmap,title.ClientRectangle);
-                                    int whiteIcon=0,whiteText=0;
+                                    int colorIcon=0,blackText=0;
                                     for(int y=0;y<bitmap.Height;y++)for(int x=0;x<bitmap.Width;x++){
                                         var c=bitmap.GetPixel(x,y);
-                                        if(c.R<210 || c.G<210 || c.B<210)continue;
-                                        if(x>=5&&x<21)whiteIcon++;
-                                        if(x>=25&&x<bitmap.Width-14)whiteText++;
+                                        if(x>=5&&x<21&&c.GetBrightness()<.65&&c.GetSaturation()>.1)colorIcon++;
+                                        if(x>=25&&x<bitmap.Width-14&&c.GetBrightness()<.15)blackText++;
                                     }
-                                    Check(whiteIcon>=4 && whiteText>=8 && bitmap.GetPixel(1,2).GetBrightness()<0.4 &&
+                                    Check(colorIcon>=4 && blackText>=8 && title.BackColor.GetBrightness()>.7 &&
+                                          bitmap.GetPixel(1,2).ToArgb()==SidebarIcons.ColorFor(Array.IndexOf(sections,group)).ToArgb() &&
                                           rows.Where(b=>b.Text.StartsWith("+ ")).All(b=>b.BackColor.GetBrightness()>0.8),
-                                          $"active white text and icon on dark header {group} ({whiteText}/{whiteIcon})");
+                                          $"black text, colour icon and stripe on light header {group} ({blackText}/{colorIcon})");
                                 }
                                 Check(((Sidebar)sidebar).TargetClientWidth==size.Width,"one and a half character margin "+group+" actual "+((Sidebar)sidebar).TargetClientWidth);
                                 Check(commandsOnly.All(b=>b.Height<=25),"single line "+group);
@@ -331,7 +334,7 @@ namespace CadPlugins.LandscapeCadProbe
                             }
                         }
                     }
-                    Check(iconCount==60,"60 commands across seven groups");
+                    Check(iconCount==61,"61 commands across seven groups");
                 }
                 bool preferencesWritten=false;
                 using(var form=SettingsForm.System(new UserPreferences(),prefs=>preferencesWritten=true)){

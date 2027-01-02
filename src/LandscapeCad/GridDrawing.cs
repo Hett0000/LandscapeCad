@@ -40,7 +40,7 @@ namespace CadPlugins.LandscapeCad
         public double[] Boundary {get;set;}
 
         internal static GridData Defaults(Database db, Transaction tx) => new GridData {
-            Minor = new GridPen {Layer=LayerMapping.Name(db,tx,GridDrawing.Minor),Pattern="DASHED"},
+            Minor = new GridPen {Layer=LayerMapping.Name(db,tx,GridDrawing.Minor)},
             Major = new GridPen {Layer=LayerMapping.Name(db,tx,GridDrawing.Major)},
             Labels = new GridPen {Layer=LayerMapping.Name(db,tx,GridDrawing.Labels)}
         };
@@ -69,14 +69,7 @@ namespace CadPlugins.LandscapeCad
         {
             if(name!=LayerMapping.Name(db,tx,role))
                 role=new[]{Minor,Major,Labels}.FirstOrDefault(key=>LayerMapping.Name(db,tx,key)==name);
-            if(role!=null){
-                bool exists=((LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead)).Has(name);
-                var id=Drawing.Layer(db,tx,role,0x808080);
-                if(!exists && LayerMapping.Get(db,tx,role)==null)
-                    ((LayerTableRecord)tx.GetObject(id,OpenMode.ForWrite)).Color=
-                        Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci,(short)(role==Minor?8:7));
-                return id;
-            }
+            if(role!=null)return Drawing.Layer(db,tx,role,0x808080);
             var table=(LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead);
             if(!table.Has(name))throw new InvalidOperationException("找不到图层 "+name);
             var layer=(LayerTableRecord)tx.GetObject(table[name],OpenMode.ForRead);

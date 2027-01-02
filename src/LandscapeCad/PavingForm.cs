@@ -9,7 +9,7 @@ namespace CadPlugins.LandscapeCad
 {
     internal sealed class PavingForm : Form
     {
-        internal const string DefaultLayer = "-0LS 铺装-填充";
+        internal const string DefaultLayer = LayerMapping.PavingFill;
         internal string Request;
         internal bool Inside, Holes, PickOrigin;
         private readonly CheckBox maxArc;

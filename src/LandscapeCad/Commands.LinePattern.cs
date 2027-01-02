@@ -42,7 +42,7 @@ namespace CadPlugins.LandscapeCad
 
         internal static BlockReference InsertLinePattern(Database db,Transaction tx,Polyline path,LinePattern pattern,double width,int side)
         {
-            var layer=BorderGeometry.Layer(db,tx,BorderGeometry.DefaultLine);
+            var layer=Drawing.Layer(db,tx,"铺装-分割线",0xFFFFFF);
             var design=LinePatternDesign.Capture(path,pattern,width,side);
             var def=PavingModule.NewDefinition(db,tx);
             design.Draw(db,tx,def);

@@ -62,22 +62,14 @@ namespace CadPlugins.LandscapeCad
 
     internal static class BorderGeometry
     {
-        internal const string DefaultLine="-0LS 铺装-分割线";
+        internal const string DefaultLine=LayerMapping.PavingLines;
         internal static ObjectId Layer(Database db,Transaction tx,string name)
         {
             var table=(LayerTable)tx.GetObject(db.LayerTableId,OpenMode.ForRead);
-            if(name==DefaultLine && LayerMapping.Get(db,tx,"铺装-分割线")!=null)
+            if(name==LayerMapping.Name(db,tx,"铺装-分割线") || (!table.Has(name) && name=="-0LS 铺装-分割线"))
                 return Drawing.Layer(db,tx,"铺装-分割线",0xFFFFFF);
-            if(name==PavingForm.DefaultLayer && LayerMapping.Get(db,tx,"铺装-填充")!=null)
+            if(name==LayerMapping.Name(db,tx,"铺装-填充") || (!table.Has(name) && name=="-0LS 铺装-填充"))
                 return Drawing.Layer(db,tx,"铺装-填充",0x848484);
-            if(!table.Has(name) && (name==DefaultLine || name==PavingForm.DefaultLayer))
-            {
-                var created=Drawing.Layer(db,tx,name.Substring(5),0x808080);
-                if(name==DefaultLine)
-                    ((LayerTableRecord)tx.GetObject(created,OpenMode.ForWrite)).Color=
-                        Autodesk.AutoCAD.Colors.Color.FromColorIndex(Autodesk.AutoCAD.Colors.ColorMethod.ByAci,7);
-                return created;
-            }
             if(!table.Has(name) || name==PavingModule.EdgeLayer || name==LayerMapping.Name(db,tx,LayerMapping.Edge)) throw new InvalidOperationException("请选择有效的铺装图层。");
             var layer=(LayerTableRecord)tx.GetObject(table[name],OpenMode.ForRead);
             if(layer.IsOff || layer.IsFrozen || layer.IsLocked || layer.IsDependent)

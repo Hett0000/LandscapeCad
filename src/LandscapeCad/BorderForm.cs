@@ -63,7 +63,7 @@ namespace CadPlugins.LandscapeCad
                 b.AccessibleName=CornerNames[k];
             }
             var layer=Group("图层设置",left+268,61,ClientSize.Width-left-278,78);
-            string[] choices=new[]{PavingForm.DefaultLayer,BorderGeometry.DefaultLine}.Concat(layers).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            string[] choices=new[]{design.FillLayer,design.LineLayer}.Concat(layers).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             ComboBox Layer(string title,string value,int y)
             {
                 layer.Controls.Add(new Label{Text=title,Location=new Point(9,y+4),AutoSize=true});

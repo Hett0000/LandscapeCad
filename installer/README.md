@@ -1,6 +1,6 @@
 # LandscapeCad 单文件安装与卸载
 
-安装器 0.7.2 包含三套主程序集、属性文字双击菜单、H2C 工具和 PDF 绘图仪配置。[下载 GitHub 正式版](https://github.com/Hett0000/LandscapeCad/releases/latest)。安装程序和随包 DLL 未附发布者数字签名。不要同时加载独立版 AttributeInPlaceEditor。
+安装器 0.7.5 包含三套主程序集、属性文字双击菜单、H2C 工具和 PDF 绘图仪配置。[下载 GitHub 正式版](https://github.com/Hett0000/LandscapeCad/releases/latest)。安装程序和随包 DLL 未附发布者数字签名。不要同时加载独立版 AttributeInPlaceEditor。
 
 0.6.63 及更早版本请手动安装本次更新。从 0.6.64 起可通过系统设置中的「检查更新」或 `LANDCAD_UPDATE` 获取新版。下载并校验成功后向导会提醒先保存图纸并退出 CAD 和天正。公开版不含示例工程、界面截图和外部 DWG 图库。
 
